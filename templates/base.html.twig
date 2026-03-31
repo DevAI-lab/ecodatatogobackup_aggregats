@@ -1,17 +1,116 @@
 <!DOCTYPE html>
-<html>
-    <head>
-        <meta charset="UTF-8">
-        <title>{% block title %}Welcome!{% endblock %}</title>
-        <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 128 128%22><text y=%221.2em%22 font-size=%2296%22>⚫️</text><text y=%221.3em%22 x=%220.2em%22 font-size=%2276%22 fill=%22%23fff%22>sf</text></svg>">
-        {% block stylesheets %}
-        {% endblock %}
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
 
-        {% block javascripts %}
-            {% block importmap %}{{ importmap('app') }}{% endblock %}
-        {% endblock %}
-    </head>
-    <body>
-        {% block body %}{% endblock %}
-    </body>
+    <link rel="stylesheet" href="https://cdn.datatables.net/1.13.6/css/jquery.dataTables.min.css">
+    <link rel="stylesheet" href="https://cdn.datatables.net/buttons/2.4.1/css/buttons.dataTables.min.css">
+    
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <link rel="stylesheet" href="{{ asset('assets/styles/statistiques.css') }}">
+
+    <script src="https://cdn.sheetjs.com/xlsx-latest/package/dist/xlsx.full.min.js"></script>
+    
+    <title>{% block title %}Ministère de l’Économie{% endblock %}</title>
+
+    {% block stylesheets %}
+        {{ encore_entry_link_tags('app') }}
+    {% endblock %}
+
+    {% block javascripts %}
+        {{ encore_entry_script_tags('app') }}
+    {% endblock %}
+
+    <style>
+        /* Correction spécifique pour les grands tableaux */
+        .table-container {
+            width: 100%;
+            overflow-x: auto;
+            position: relative;
+        }
+        /* Assure que le footer reste en bas si la page est vide */
+        body {
+            display: flex;
+            flex-direction: column;
+            min-height: 100vh;
+        }
+        main {
+            flex: 1;
+        }
+
+                /* Pour que les traits ne disparaissent pas sous le sticky */
+            th, td {
+                background-clip: padding-box;
+                border : 2px solid-black;
+            }
+
+            /* Style de la barre de défilement (Webkit: Chrome, Safari, Edge) */
+            .overflow-y-auto::-webkit-scrollbar {
+                width: 6px;
+                height: 6px;
+            }
+            .overflow-y-auto::-webkit-scrollbar-track {
+                background: #f1f1f1;
+                border-radius: 10px;
+            }
+            .overflow-y-auto::-webkit-scrollbar-thumb {
+                background: #cbd5e1; /* Gris bleuté doux */
+                border-radius: 10px;
+            }
+            .overflow-y-auto::-webkit-scrollbar-thumb:hover {
+                background: #94a3b8;
+            }
+
+            /* Correction pour éviter que le survol de la ligne entière ne masque le survol de la cellule */
+            .table-row:hover td:not(.sticky) {
+                background-color: rgba(243, 244, 246, 0.5); /* Teinte très légère pour la ligne */
+            }
+
+    </style>
+</head>
+
+<body class="bg-gray-100 text-gray-900">
+
+<header class="bg-blue-900 text-white shadow-md">
+    <div class="max-w-7xl mx-auto px-6 py-4 flex justify-between items-center">
+        <h1 class="text-xl font-bold uppercase tracking-wide">Ministère de l’Économie</h1>
+        <nav class="space-x-6">
+            <a href="#" class="hover:text-blue-200 transition">Accueil</a>
+            <a href="{{ path('app_statistiques') }}" class="hover:text-blue-200 transition font-semibold">Statistiques</a>
+        </nav>
+    </div>
+</header>
+
+<div class="max-w-7xl mx-auto w-full mt-6 px-4">
+    <div class="flex flex-col md:flex-row gap-6">
+
+        {# --- ASIDE (Optionnel) --- #}
+        {% if block('sidebar') is defined and block('sidebar') is not empty %}
+        <aside class="w-full md:w-1/4">
+            <div class="bg-white shadow rounded-lg p-5">
+                <h2 class="font-bold mb-4 text-blue-900 border-b pb-2 uppercase text-sm">Domaines économiques</h2>
+                {% block sidebar %}{% endblock %}
+            </div>
+        </aside>
+        {% endif %}
+
+        {# --- MAIN : Nettoyé des erreurs de syntaxe --- #}
+        <main class="flex-1 bg-white shadow rounded-lg p-6 min-w-0">
+            <div class="table-container">
+                {% block body %}{% endblock %}
+            </div>
+        </main>
+
+    </div>
+</div>
+
+<footer class="bg-blue-900 text-white mt-12 py-8">
+    <div class="max-w-7xl mx-auto px-6 text-center text-sm opacity-80">
+        © {{ "now"|date("Y") }} Ministère de l’Économie – République – Données officielles
+    </div>
+</footer>
+
+</body>
 </html>

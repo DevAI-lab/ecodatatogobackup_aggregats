@@ -1,0 +1,340 @@
+<?php
+
+namespace App\Service;
+
+use App\Entity\ValeurIndicateur;
+use App\Entity\Indicateur;
+use App\Entity\SousIndicateur;
+use App\Entity\Periode;
+use App\Entity\Unite;
+use App\Entity\DomaineEconomique;
+use Doctrine\ORM\EntityManagerInterface;
+use PhpOffice\PhpSpreadsheet\IOFactory; 
+
+class SmartImportService
+{
+    private $em;
+    private $indicateurRepo;
+    private $sousIndicateurRepo;
+    private $periodeRepo;
+    private $uniteRepo;
+    
+    // Cache pour optimiser les performances
+    private $cacheSI = [];
+    private $cacheIndicateurs = [];
+
+    public function __construct(EntityManagerInterface $em)
+    {
+        $this->em = $em;
+        $this->indicateurRepo = $em->getRepository(Indicateur::class);
+        $this->sousIndicateurRepo = $em->getRepository(SousIndicateur::class);
+        $this->periodeRepo = $em->getRepository(Periode::class);
+        $this->uniteRepo = $em->getRepository(Unite::class);
+    }
+
+    /**
+     * @param bool $dryRun Si true, on ne flush rien et on retourne les données pour prévisualisation
+     */
+    public function importerFichier(string $cheminFichier, DomaineEconomique $domaineActif, bool $dryRun = false): array
+    {
+        ini_set('memory_limit', '512M');
+        set_time_limit(300);
+
+        $rapport = [
+            'succes' => 0, 
+            'erreurs' => [], 
+            'avertissements' => [],
+            'lignes' => [] // Pour la prévisualisation JS
+        ];
+
+        try {
+            $spreadsheet = IOFactory::load($cheminFichier);
+            $sheet = $spreadsheet->getActiveSheet();
+            // toArray gère nativement les colonnes au-delà de Z (AA, AB, etc.)
+            $rows = $sheet->toArray(null, true, true, true);
+        } catch (\Exception $e) {
+            $rapport['erreurs'][] = "Erreur de lecture : " . $e->getMessage();
+            return $rapport;
+        }
+
+        $this->cacheSI = [];
+        $this->cacheIndicateurs = [];
+        $indicateurActuel = null;
+        $uniteActuelle = null;
+        $frequenceFichier = null;
+        $mappingColonnes = [];
+        $ancreTrouvee = false;
+
+        foreach ($rows as $index => $rowData) {
+            // Transforme [ 'A' => val, 'AA' => val ] en [ 0 => val, 26 => val ]
+            $data = array_values($rowData);
+            $ligneIndex = $index;
+
+            $data = array_map(fn($v) => ($v === null) ? null : trim($v), $data);
+            if (empty(array_filter($data, fn($v) => $v !== null && $v !== ''))) continue;
+
+            $premiereCellule = trim(strtoupper($data[0] ?? ''));
+
+            if (!$ancreTrouvee) {
+                if ($premiereCellule === 'INDICATEUR') {
+                    $indicateurActuel = $this->trouverOuCreerIndicateur($data[1] ?? '', $domaineActif, $dryRun);
+                    continue;
+                }
+                if ($premiereCellule === 'UNITE') {
+                    $uniteActuelle = $this->trouverOuCreerUnite($data[1] ?? '', $dryRun);
+                    continue;
+                }
+                if (in_array($premiereCellule, ['SERIE', 'FREQUENCE'])) {
+                    $frequenceFichier = trim($data[1] ?? '');
+                    continue;
+                }
+
+                if ($premiereCellule === 'PERIODE') {
+                    foreach ($data as $colIndex => $cellule) {
+                        if ($colIndex === 0 || empty($cellule)) continue;
+                        $si = $this->trouverOuCreerSousIndicateur($cellule, $indicateurActuel, $dryRun);
+                        $mappingColonnes[$colIndex] = $si;
+                    }
+                    if (count($mappingColonnes) > 0) $ancreTrouvee = true;
+                    continue;
+                }
+            } else {
+                // --- TRAITEMENT DES DONNÉES ---
+                if (!$indicateurActuel || empty($data[0])) continue;
+
+                try {
+                    $periodeObj = $this->trouverOuCreerPeriode($data[0], $frequenceFichier, $dryRun);
+                    
+                    $lignePreview = [
+                        'periode' => $data[0],
+                        'status' => 'new',
+                        'valeurs' => []
+                    ];
+
+                    foreach ($mappingColonnes as $colIndex => $siObj) {
+                        // Empêcher l'erreur si la colonne n'existe pas sur cette ligne
+                        if (!isset($data[$colIndex])) continue; 
+
+                        $valeurNettoyee = $this->nettoyerNombre($data[$colIndex]);
+                        $lignePreview['valeurs'][$siObj->getLibelle()] = $valeurNettoyee;
+
+                        if ($valeurNettoyee !== null) {
+                            $existeDeja = $this->em->getRepository(ValeurIndicateur::class)->findOneBy([
+                                'sousIndicateur' => $siObj,
+                                'periode' => $periodeObj,
+                            ]);
+
+                            if ($existeDeja) {
+                                $lignePreview['status'] = 'update';
+                                if (!$dryRun && abs($existeDeja->getValeur() - $valeurNettoyee) > 0.0001) {
+                                    $existeDeja->setValeur($valeurNettoyee);
+                                    if ($uniteActuelle) $existeDeja->setUnite($uniteActuelle);
+                                    $rapport['succes']++;
+                                }
+                            } else {
+                                if (!$dryRun) {
+                                    $newVal = new ValeurIndicateur();
+                                    $newVal->setIndicateur($indicateurActuel);
+                                    $newVal->setSousIndicateur($siObj);
+                                    $newVal->setPeriode($periodeObj);
+                                    $newVal->setValeur($valeurNettoyee);
+                                    if ($uniteActuelle) $newVal->setUnite($uniteActuelle);
+                                    $this->em->persist($newVal);
+                                    $rapport['succes']++;
+                                }
+                            }
+                        }
+                    }
+                    $rapport['lignes'][] = $lignePreview;
+
+                } catch (\Exception $e) {
+                    $rapport['erreurs'][] = "Ligne $ligneIndex : " . $e->getMessage();
+                }
+            }
+            if (!$dryRun && $ligneIndex % 50 === 0) $this->em->flush();
+        }
+
+        if (!$dryRun) $this->em->flush();
+        return $rapport;
+    }
+
+    private function trouverOuCreerPeriode(string $texte, ?string $frequence, bool $dryRun): Periode
+    {
+        $libelleOriginal = trim($texte);
+        // On standardise Janv-23 vers JANVIER 2023
+        $libelleStandard = $this->standardiserLibellePeriode($libelleOriginal);
+        
+        $periode = $this->periodeRepo->findOneBy(['libelle' => $libelleStandard]);
+
+        if (!$periode) {
+            $periode = new Periode();
+            $periode->setLibelle($libelleStandard);
+            $periode->setTypePeriode($frequence ?? 'Annuelle');
+
+            $this->calculerDatesPeriode($periode, $libelleStandard);
+
+            if (!$dryRun) {
+                $this->em->persist($periode);
+                $this->em->flush();
+            }
+        }
+        return $periode;
+    }
+
+    /**
+     * NOUVEAU : Convertit "Janv-23" en "JANVIER 2023" pour la base de données
+     */
+    private function standardiserLibellePeriode(string $libelle): string
+    {
+        $libelle = strtoupper($libelle);
+
+        if (preg_match('/^([A-ZÉÛ]+)-(\d{2})$/', $libelle, $matches)) {
+            $moisShort = $matches[1];
+            $anneeShort = $matches[2];
+            $anneeFull = ($anneeShort > 50 ? "19" : "20") . $anneeShort;
+            
+            $moisComplet = match($moisShort) {
+                'JANV', 'JAN' => 'JANVIER',
+                'FÉV', 'FEV', 'FÉVR' => 'FEVRIER',
+                'MARS', 'MAR' => 'MARS',
+                'AVR', 'AVRI' => 'AVRIL',
+                'MAI' => 'MAI',
+                'JUIN' => 'JUIN',
+                'JUIL' => 'JUILLET',
+                'AOÛT', 'AOUT' => 'AOUT',
+                'SEPT' => 'SEPTEMBRE',
+                'OCT' => 'OCTOBRE',
+                'NOV' => 'NOVEMBRE',
+                'DÉC', 'DEC' => 'DECEMBRE',
+                default => $moisShort
+            };
+            return "$moisComplet $anneeFull";
+        }
+
+        return $libelle;
+    }
+
+    private function calculerDatesPeriode(Periode $periode, string $libelle): void
+    {
+        $parties = explode(' ', $libelle);
+        if (count($parties) === 2) {
+            $prefixe = $parties[0];
+            $annee = $parties[1];
+
+            if (str_starts_with($prefixe, 'T')) {
+                $mois = match($prefixe) { 'T1'=>['01','03'], 'T2'=>['04','06'], 'T3'=>['07','09'], 'T4'=>['10','12'], default=>['01','03'] };
+                $periode->setDateDebut(new \DateTime("$annee-{$mois[0]}-01"));
+                $periode->setDateFin(new \DateTime("$annee-{$mois[1]}-31"));
+            } else {
+                $m = $this->convertirMoisFrancais($prefixe);
+                $d = new \DateTime("$annee-$m-01");
+                $periode->setDateDebut($d);
+                $periode->setDateFin((clone $d)->modify('last day of this month'));
+            }
+        } elseif (is_numeric($libelle)) {
+            $periode->setDateDebut(new \DateTime("$libelle-01-01"));
+            $periode->setDateFin(new \DateTime("$libelle-12-31"));
+        }
+    }
+
+    private function convertirMoisFrancais(string $mois): string
+    {
+        return match($mois) {
+            'JANVIER' => '01', 
+            'FEVRIER' => '02', 
+            'MARS' => '03', 
+            'AVRIL' => '04',
+            'MAI' => '05', 
+            'JUIN' => '06', 
+            'JUILLET' => '07', 
+            'AOUT' => '08',
+            'SEPTEMBRE' => '09', 
+            'OCTOBRE' => '10', 
+            'NOVEMBRE' => '11', 
+            'DECEMBRE' => '12',
+            default => '01'
+        };
+    }
+
+    // --- FONCTIONS DE GESTION DE LA HIÉRARCHIE ---
+
+    private function trouverOuCreerIndicateur(string $nom, DomaineEconomique $domaine, bool $dryRun): Indicateur
+    {
+        $nomNorm = $this->normaliser($nom);
+        if (isset($this->cacheIndicateurs[$nomNorm])) return $this->cacheIndicateurs[$nomNorm];
+
+        $obj = $this->indicateurRepo->findOneBy(['libelle' => $nom, 'domaineEconomique' => $domaine]);
+        if ($obj) {
+            $this->cacheIndicateurs[$nomNorm] = $obj;
+            return $obj;
+        }
+
+        $new = new Indicateur();
+        $new->setLibelle($nom);
+        $new->setDomaineEconomique($domaine); 
+        $new->setCode(strtoupper(substr($nomNorm, 0, 5)) . rand(100, 999));
+        
+        if (!$dryRun) {
+            $this->em->persist($new);
+            $this->em->flush(); 
+        }
+        $this->cacheIndicateurs[$nomNorm] = $new;
+        return $new;
+    }
+
+    private function trouverOuCreerSousIndicateur(string $nom, Indicateur $indicateur, bool $dryRun): SousIndicateur
+    {
+        $nomNorm = $this->normaliser($nom . $indicateur->getId());
+        if (isset($this->cacheSI[$nomNorm])) return $this->cacheSI[$nomNorm];
+
+        $obj = $this->sousIndicateurRepo->findOneBy(['libelle' => $nom, 'indicateur' => $indicateur]);
+
+        if ($obj) {
+            $this->cacheSI[$nomNorm] = $obj;
+            return $obj;
+        }
+
+        $new = new SousIndicateur();
+        $new->setLibelle($nom); 
+        $new->setIndicateur($indicateur);
+        
+        if (!$dryRun) {
+            $this->em->persist($new);
+            $this->em->flush(); 
+        }
+        $this->cacheSI[$nomNorm] = $new;
+        return $new;
+    }
+
+    private function trouverOuCreerUnite(string $texte, bool $dryRun): Unite
+    {
+        $unite = $this->uniteRepo->findOneBy(['libelle' => trim($texte)]);
+        if (!$unite) {
+            $unite = new Unite();
+            $unite->setLibelle(trim($texte));
+            if (!$dryRun) {
+                $this->em->persist($unite);
+                $this->em->flush();
+            }
+        }
+        return $unite;
+    }
+
+    // --- UTILITAIRES ---
+
+    private function normaliser(string $texte): string
+    {
+        $texte = mb_strtolower(trim($texte), 'UTF-8');
+        $utf8 = ['/[áàâãªä]/u' => 'a', '/[éèêë]/u' => 'e', '/[íìîï]/u' => 'i', '/[óòôõºö]/u' => 'o', '/[úùûü]/u' => 'u', '/ç/' => 'c', '/ñ/' => 'n'];
+        $texte = preg_replace(array_keys($utf8), array_values($utf8), $texte);
+        return preg_replace('/[^a-z0-9]/', '', $texte);
+    }
+
+    private function nettoyerNombre($valeur): ?float
+    {
+        if ($valeur === null || $valeur === '') return null;
+        $val = str_replace(',', '.', trim($valeur));
+        $val = preg_replace('/[^0-9.-]/', '', $val);
+        return is_numeric($val) ? (float)$val : null;
+    }
+}

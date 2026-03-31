@@ -1,0 +1,421 @@
+{% extends 'base.html.twig' %}
+
+{% block title %}Importation de Données - Mémo World{% endblock %}
+
+{% block body %}
+<div class="container mx-auto px-4 py-8 max-w-5xl overflow-hidden">
+    
+    {# --- ZONE DE NOTIFICATION (Invisible par défaut) --- #}
+    <div id="notification-container" class="hidden mb-6 p-4 rounded-xl border flex items-center shadow-sm transition-all duration-300">
+        <div id="notification-icon" class="mr-3 text-xl"></div>
+        <div id="notification-message" class="text-sm font-bold"></div>
+    </div>
+
+    {# --- EN-TÊTE --- #}
+    <div class="mb-8">
+        <h1 class="text-3xl font-black text-gray-800 tracking-tighter">CHARGEMENT DES DONNÉES</h1>
+        <p class="text-gray-500 italic">Configurez votre périmètre avant d'importer vos fichiers.</p>
+    </div>
+
+    <div class="grid grid-cols-1 md:grid-cols-3 gap-8">
+        
+        {# --- ÉTAPE 1 : CONFIGURATION --- #}
+        <div class="bg-white p-6 rounded-2xl shadow-sm border border-gray-100 h-fit">
+            <div class="flex items-center mb-4">
+                <span class="w-8 h-8 bg-blue-600 text-white rounded-full flex items-center justify-center font-bold mr-3">1</span>
+                <h3 class="font-bold text-gray-700">Configuration</h3>
+            </div>
+            
+            <div class="space-y-4">
+                <div>
+                    <label class="block text-xs font-black uppercase text-gray-400 mb-1">Domaine</label>
+                    <select id="select-domaine" class="w-full p-3 bg-gray-50 border-none rounded-xl text-sm font-semibold focus:ring-2 focus:ring-blue-500">
+                        <option value="">Sélectionner...</option>
+                        {% for domaine in domaines %}
+                            <option value="{{ domaine.id }}">{{ domaine.libelle }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+
+                <div>
+                    <label class="block text-xs font-black uppercase text-gray-400 mb-1">Indicateur</label>
+                    <select id="select-indicateur" class="w-full p-3 bg-gray-50 border-none rounded-xl text-sm font-semibold focus:ring-2 focus:ring-blue-500" disabled>
+                        <option value="">Choisir un domaine d'abord</option>
+                    </select>
+                </div>
+
+                <div>
+                    <label class="block text-xs font-black uppercase text-gray-400 mb-1">Fréquence détectée</label>
+                    <select id="select-frequence" class="w-full p-3 bg-blue-50 border-none rounded-xl text-sm font-bold text-blue-700">
+                        <option value="Annuelle">Annuelle</option>
+                        <option value="Trimestrielle">Trimestrielle</option>
+                        <option value="Mensuelle">Mensuelle</option>
+                    </select>
+                </div>
+
+                <div class="grid grid-cols-2 gap-4">
+                    <div>
+                        <label class="block text-xs font-black text-gray-400 mb-1">DEBUT (Année)</label>
+                        <input type="number" id="annee-debut" value="2020" class="w-full p-3 bg-gray-50 border-none rounded-xl text-sm font-semibold focus:ring-2 focus:ring-blue-500">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-black text-gray-400 mb-1">FIN (Année)</label>
+                        <input type="number" id="annee-fin" value="2026" class="w-full p-3 bg-gray-50 border-none rounded-xl text-sm font-semibold focus:ring-2 focus:ring-blue-500">
+                    </div>
+                </div>
+
+                {# --- NOUVEAU BLOC DYNAMIQUE : PLAGE DE PÉRIODES (Mois/Trimestres) --- #}
+                <div id="bloc_plage_precise" class="hidden animate-fade-in mt-2 pt-4 border-t border-gray-100">
+                    <p class="text-[10px] font-bold text-gray-400 uppercase mb-3">Affiner la plage des périodes</p>
+                    <div class="grid grid-cols-2 gap-4">
+                        <div>
+                            <label id="label_periode_debut" class="block text-[10px] font-black text-blue-600 uppercase mb-1">Début</label>
+                            <select id="periode_debut_precise" class="w-full p-3 bg-blue-50 text-blue-700 border-none rounded-xl text-sm font-bold focus:ring-2 focus:ring-blue-500">
+                                </select>
+                        </div>
+                        <div>
+                            <label id="label_periode_fin" class="block text-[10px] font-black text-blue-600 uppercase mb-1">Fin</label>
+                            <select id="periode_fin_precise" class="w-full p-3 bg-blue-50 text-blue-700 border-none rounded-xl text-sm font-bold focus:ring-2 focus:ring-blue-500">
+                                </select>
+                        </div>
+                    </div>
+                </div>
+
+                <button id="btn-download-template" class="w-full py-4 bg-blue-50 text-blue-600 rounded-xl font-bold text-sm hover:bg-blue-100 transition-all flex items-center justify-center border-2 border-dashed border-blue-200 mt-4">
+                    <i class="fas fa-file-download mr-2"></i> Télécharger le Template
+                </button>
+            </div>
+        </div>
+
+        {# --- ÉTAPE 2 : UPLOAD --- #}
+        <div class="md:col-span-2 bg-white p-6 rounded-2xl shadow-sm border border-gray-100 min-w-0">
+            <div class="flex items-center mb-4">
+                <span class="w-8 h-8 bg-green-600 text-white rounded-full flex items-center justify-center font-bold mr-3">2</span>
+                <h3 class="font-bold text-gray-700">Fichier & Prévisualisation</h3>
+            </div>
+
+            <div id="drop-zone" class="relative group border-4 border-dashed border-gray-100 rounded-3xl p-10 flex flex-col items-center justify-center transition-all hover:border-green-200 hover:bg-green-50/30 cursor-pointer">
+                <input type="file" id="file-input" class="absolute inset-0 w-full h-full opacity-0 cursor-pointer" accept=".xlsx, .xls, .csv">
+                
+                <div class="w-16 h-16 bg-gray-50 rounded-full flex items-center justify-center mb-4 group-hover:scale-110 transition-transform">
+                    <i class="fas fa-cloud-upload-alt text-2xl text-gray-400 group-hover:text-green-500"></i>
+                </div>
+                <p class="text-sm font-bold text-gray-500">Glissez votre fichier ici ou <span class="text-green-600">cliquez pour parcourir</span></p>
+                <p class="text-[10px] text-gray-400 mt-2 uppercase font-black">Format supporté : .XLSX (Template Mémo World)</p>
+            </div>
+
+            <div id="upload-status" class="mt-4 hidden p-4 rounded-xl flex items-center justify-between bg-gray-50 border border-gray-100">
+                <div class="flex items-center">
+                    <div id="file-icon" class="mr-3 text-2xl text-blue-500"><i class="fas fa-file-excel"></i></div>
+                    <div>
+                        <p id="file-name" class="text-sm font-bold text-gray-700 truncate max-w-[200px]"></p>
+                        <p id="file-size" class="text-xs text-gray-400"></p>
+                    </div>
+                </div>
+                <button id="btn-lancer-import" class="bg-gray-900 text-white px-6 py-2 rounded-lg font-bold text-xs hover:bg-black transition-all flex items-center">
+                    <span id="btn-lancer-text">VÉRIFIER LES DONNÉES</span>
+                </button>
+            </div>
+        </div>
+    </div>
+
+    {# --- ÉTAPE 3 : PRÉVISUALISATION --- #}
+    <div id="preview-section" class="mt-8 bg-white rounded-2xl shadow-xl border border-gray-100 overflow-hidden hidden">
+        <div class="p-6 bg-gray-900 text-white flex justify-between items-center">
+            <div>
+                <h3 class="font-bold">Analyse du fichier</h3>
+                <p class="text-xs text-gray-400">Vérifiez les données avant l'insertion finale.</p>
+            </div>
+            <div class="flex gap-4">
+                <span class="text-xs px-3 py-1 bg-green-500/20 text-green-400 rounded-full border border-green-500/30">
+                    <b id="count-new">0</b> nouveaux
+                </span>
+                <span class="text-xs px-3 py-1 bg-orange-500/20 text-orange-400 rounded-full border border-orange-500/30">
+                    <b id="count-update">0</b> modifications
+                </span>
+            </div>
+        </div>
+
+        {# Wrapper de défilement pour isoler la largeur du tableau #}
+        <div class="overflow-x-auto max-h-[500px] w-full border-t border-gray-100">
+            <table class="w-full text-left border-separate border-spacing-0">
+                <thead class="sticky top-0 bg-gray-50 z-10">
+                    <tr id="preview-header"></tr>
+                </thead>
+                <tbody id="preview-body" class="divide-y divide-gray-100"></tbody>
+            </table>
+        </div>
+
+        <div class="p-6 border-t border-gray-100 bg-gray-50 flex justify-end items-center">
+            <button id="btn-annuler" onclick="annulerImport()" class="text-gray-500 px-6 py-3 font-bold text-sm mr-4 hover:text-gray-800 transition-all">
+                ANNULER
+            </button>
+            <button id="confirm-import" class="bg-green-600 text-white px-8 py-3 rounded-xl font-black text-sm shadow-lg shadow-green-200 hover:bg-green-700 transition-all flex items-center">
+                <span id="confirm-text">CONFIRMER L'IMPORTATION</span>
+                <i id="confirm-spinner" class="fas fa-spinner fa-spin ml-2 hidden"></i>
+            </button>
+        </div>
+    </div>
+
+    <script>
+    document.addEventListener('DOMContentLoaded', () => {
+        const domaineSelect = document.querySelector('#select-domaine');
+        const indicateurSelect = document.querySelector('#select-indicateur');
+        const frequenceSelect = document.querySelector('#select-frequence');
+        const btnDownload = document.querySelector('#btn-download-template');
+        const fileInput = document.querySelector('#file-input');
+        const dropZone = document.querySelector('#drop-zone');
+        const uploadStatus = document.querySelector('#upload-status');
+        const btnConfirm = document.querySelector('#confirm-import');
+
+        // Nouveaux éléments pour la plage précise
+        const anneeDebut = document.querySelector('#annee-debut');
+        const anneeFin = document.querySelector('#annee-fin');
+        const blocPrecise = document.querySelector('#bloc_plage_precise');
+        const selectPeriodeDebut = document.querySelector('#periode_debut_precise');
+        const selectPeriodeFin = document.querySelector('#periode_fin_precise');
+        const labelPeriodeDebut = document.querySelector('#label_periode_debut');
+        const labelPeriodeFin = document.querySelector('#label_periode_fin');
+
+        // Notification UI
+        function showNotification(message, type = 'success') {
+            const container = document.querySelector('#notification-container');
+            const msgElem = document.querySelector('#notification-message');
+            const iconElem = document.querySelector('#notification-icon');
+
+            container.classList.remove('hidden', 'bg-green-50', 'border-green-200', 'text-green-700', 'bg-red-50', 'border-red-200', 'text-red-700');
+            if (type === 'success') {
+                container.classList.add('bg-green-50', 'border-green-200', 'text-green-700');
+                iconElem.innerHTML = '<i class="fas fa-check-circle"></i>';
+            } else {
+                container.classList.add('bg-red-50', 'border-red-200', 'text-red-700');
+                iconElem.innerHTML = '<i class="fas fa-exclamation-triangle"></i>';
+            }
+
+            msgElem.textContent = message;
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+        }
+
+        // --- GESTION DE L'AFFICHAGE DU BLOC PÉRIODE ---
+        function updateVisibility() {
+            const freq = frequenceSelect.value;
+            if (freq === 'Mensuelle' || freq === 'Trimestrielle') {
+                blocPrecise.classList.remove('hidden');
+                labelPeriodeDebut.innerText = freq === 'Mensuelle' ? 'Mois de début' : 'Trim. de début';
+                labelPeriodeFin.innerText = freq === 'Mensuelle' ? 'Mois de fin' : 'Trim. de fin';
+                chargerPeriodesPrecises();
+            } else {
+                blocPrecise.classList.add('hidden');
+            }
+        }
+
+        // --- GÉNÉRATION DYNAMIQUE DES PÉRIODES EN JS ---
+        function chargerPeriodesPrecises() {
+            const freq = frequenceSelect.value;
+            const aDeb = parseInt(anneeDebut.value);
+            const aFin = parseInt(anneeFin.value);
+
+            if (freq === 'Annuelle' || isNaN(aDeb) || isNaN(aFin) || aDeb > aFin) return;
+
+            let libelles = [];
+            // Cette logique JS reproduit EXACTEMENT la logique de ton Controller PHP
+            for (let a = aDeb; a <= aFin; a++) {
+                if (freq === 'Trimestrielle') {
+                    for (let i = 1; i <= 4; i++) {
+                        libelles.push(`T${i} ${a}`);
+                    }
+                } else if (freq === 'Mensuelle') {
+                    const mois = ['Janv', 'Fév', 'Mars', 'Avr', 'Mai', 'Juin', 'Juil', 'Août', 'Sept', 'Oct', 'Nov', 'Déc'];
+                    const anneeCourte = a.toString().slice(-2);
+                    mois.forEach(m => {
+                        libelles.push(`${m}-${anneeCourte}`);
+                    });
+                }
+            }
+
+            // Remplissage des Selects
+            selectPeriodeDebut.innerHTML = '';
+            selectPeriodeFin.innerHTML = '';
+            
+            libelles.forEach(lib => {
+                const opt = `<option value="${lib}">${lib}</option>`;
+                selectPeriodeDebut.innerHTML += opt;
+                selectPeriodeFin.innerHTML += opt;
+            });
+
+            // Par défaut, sélectionner le premier et le dernier
+            if(libelles.length > 0) {
+                selectPeriodeDebut.selectedIndex = 0;
+                selectPeriodeFin.selectedIndex = libelles.length - 1;
+            }
+        }
+
+        // 1. Chargement des indicateurs
+        domaineSelect.addEventListener('change', async (e) => {
+            const domaineId = e.target.value;
+            if (!domaineId) return;
+            indicateurSelect.disabled = true;
+            indicateurSelect.innerHTML = '<option>Chargement...</option>';
+            try {
+                const response = await fetch(`/api/indicateurs/${domaineId}`);
+                const data = await response.json();
+                indicateurSelect.innerHTML = '<option value="">Choisir un indicateur</option>';
+                data.forEach(ind => {
+                    indicateurSelect.innerHTML += `<option value="${ind.id}" data-frequence="${ind.frequence}">${ind.libelle}</option>`;
+                });
+                indicateurSelect.disabled = false;
+            } catch (error) { console.error(error); }
+        });
+
+        // Auto-sélection de la fréquence quand l'indicateur change
+        indicateurSelect.addEventListener('change', (e) => {
+            const selectedOption = e.target.options[e.target.selectedIndex];
+            const freq = selectedOption.getAttribute('data-frequence');
+            if (freq) {
+                frequenceSelect.value = freq;
+                updateVisibility();
+            }
+        });
+
+        // Déclencheurs de mise à jour du bloc précis
+        frequenceSelect.addEventListener('change', updateVisibility);
+        anneeDebut.addEventListener('input', chargerPeriodesPrecises);
+        anneeFin.addEventListener('input', chargerPeriodesPrecises);
+
+        // 2. Export Template
+        btnDownload.addEventListener('click', () => {
+            const indId = indicateurSelect.value;
+            if (!indId) return alert('Sélectionnez un indicateur');
+            
+            // Construction de l'URL avec les paramètres
+            let url = `/export/template/${indId}?debut=${anneeDebut.value}&fin=${anneeFin.value}&frequence=${frequenceSelect.value}`;
+            
+            // Si le bloc précis est visible, on ajoute la plage précise à l'URL
+            if (!blocPrecise.classList.contains('hidden')) {
+                const pDeb = selectPeriodeDebut.value;
+                const pFin = selectPeriodeFin.value;
+                url += `&periode_debut=${encodeURIComponent(pDeb)}&periode_fin=${encodeURIComponent(pFin)}`;
+            }
+            
+            window.location.href = url;
+        });
+
+        // 3. Gestion Fichier
+        fileInput.addEventListener('change', (e) => {
+            const file = e.target.files[0];
+            if (file) {
+                dropZone.classList.add('border-green-500', 'bg-green-50');
+                dropZone.querySelector('p').innerHTML = `Fichier prêt : <span class="text-green-700 font-bold">${file.name}</span>`;
+                uploadStatus.classList.remove('hidden');
+                document.querySelector('#file-name').textContent = file.name;
+                document.querySelector('#file-size').textContent = (file.size / 1024).toFixed(2) + ' KB';
+            }
+        });
+
+        // 4. Analyse (Simulation)
+        document.querySelector('#btn-lancer-import').addEventListener('click', async () => {
+            if(!fileInput.files[0]) return alert("Sélectionnez un fichier.");
+            
+            const formData = new FormData();
+            formData.append('file', fileInput.files[0]);
+            formData.append('indicateurId', indicateurSelect.value);
+
+            const btnText = document.querySelector('#btn-lancer-text');
+            btnText.innerHTML = '<i class="fas fa-spinner fa-spin mr-2"></i> ANALYSE...';
+
+            try {
+                const response = await fetch('/import/analyze', { method: 'POST', body: formData });
+                const result = await response.json();
+                if (result.error) alert(result.error);
+                else afficherPrevisualisation(result);
+            } catch(error) { alert("Erreur serveur lors de l'analyse"); }
+            finally { btnText.innerHTML = 'VÉRIFIER LES DONNÉES'; }
+        });
+
+        // 5. Confirmation Finale
+        btnConfirm.addEventListener('click', async () => {
+            const formData = new FormData();
+            formData.append('file', fileInput.files[0]);
+            formData.append('indicateurId', indicateurSelect.value);
+
+            btnConfirm.disabled = true;
+            document.querySelector('#confirm-text').textContent = "ENREGISTREMENT...";
+            document.querySelector('#confirm-spinner').classList.remove('hidden');
+
+            try {
+                const response = await fetch('/import/confirm', { method: 'POST', body: formData });
+                const result = await response.json();
+
+                if (result.status === 'success') {
+                    document.querySelector('#preview-section').classList.add('hidden');
+                    showNotification(`Succès : Importation terminée. ${result.message}`);
+                    setTimeout(() => window.location.reload(), 4000);
+                } else {
+                    showNotification("Erreur : " + result.message, 'error');
+                    resetConfirmBtn();
+                }
+            } catch (error) {
+                showNotification("Erreur technique lors de l'enregistrement.", 'error');
+                resetConfirmBtn();
+            }
+        });
+    });
+
+    function resetConfirmBtn() {
+        const btnConfirm = document.querySelector('#confirm-import');
+        btnConfirm.disabled = false;
+        document.querySelector('#confirm-text').textContent = "CONFIRMER L'IMPORTATION";
+        document.querySelector('#confirm-spinner').classList.add('hidden');
+    }
+
+    function annulerImport() {
+        if(confirm("Annuler l'importation ?")) {
+            document.querySelector('#preview-section').classList.add('hidden');
+            document.querySelector('#file-input').value = '';
+            document.querySelector('#drop-zone').classList.remove('border-green-500', 'bg-green-50');
+            document.querySelector('#upload-status').classList.add('hidden');
+        }
+    }
+
+    function afficherPrevisualisation(data) {
+        const section = document.querySelector('#preview-section');
+        const headerRow = document.querySelector('#preview-header');
+        const body = document.querySelector('#preview-body');
+        
+        headerRow.innerHTML = '';
+        body.innerHTML = '';
+        section.classList.remove('hidden');
+
+        if (!data.lignes || data.lignes.length === 0) return;
+
+        let headers = ['Période', 'Statut', ...Object.keys(data.lignes[0].valeurs)];
+        headers.forEach((h, idx) => {
+            const minWidth = idx === 0 ? 'min-w-[120px]' : 'min-w-[180px]';
+            headerRow.innerHTML += `<th class="p-4 text-xs font-black uppercase text-gray-500 border-b ${minWidth}">${h}</th>`;
+        });
+
+        let newItems = 0, updateItems = 0;
+        data.lignes.forEach(ligne => {
+            const isNew = ligne.status === 'new';
+            isNew ? newItems++ : updateItems++;
+            let htmlLigne = `<tr>
+                <td class="p-4 font-bold text-gray-700 bg-white sticky left-0 shadow-[2px_0_5px_rgba(0,0,0,0.05)]">${ligne.periode}</td>
+                <td class="p-4">
+                    <span class="px-2 py-1 rounded text-[10px] font-bold ${isNew ? 'bg-green-100 text-green-700' : 'bg-blue-100 text-blue-700'}">
+                        ${isNew ? 'NOUVEAU' : 'MISE À JOUR'}
+                    </span>
+                </td>`;
+            Object.values(ligne.valeurs).forEach(val => {
+                htmlLigne += `<td class="p-4 text-sm font-medium text-gray-600">${val ?? '-'}</td>`;
+            });
+            htmlLigne += `</tr>`;
+            body.innerHTML += htmlLigne;
+        });
+
+        document.querySelector('#count-new').textContent = newItems;
+        document.querySelector('#count-update').textContent = updateItems;
+        section.scrollIntoView({ behavior: 'smooth' });
+    }
+    </script>
+</div>
+{% endblock %}

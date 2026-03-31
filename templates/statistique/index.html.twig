@@ -1,0 +1,337 @@
+{# templates/statistique/index.html.twig #}
+{% extends 'base.html.twig' %}
+
+{% block body %}
+    <div class="flex flex-col md:flex-row min-h-screen bg-gray-50">
+
+        {# --- COLONNE GAUCHE : MENU DES SECTEURS --- #}
+        <aside class="w-full md:w-1/4 bg-white border-r shadow-sm p-6">
+            <h3 class="text-xl font-bold mb-6 text-blue-900 border-b pb-2 uppercase text-xs tracking-widest text-center">Secteurs Économiques</h3>
+            <ul class="space-y-2">
+                {% for domaine in domaines %}
+                    <li>
+                        <a href="{{ path('app_statistiques', {codeDomaine: domaine.code}) }}" 
+                           class="block p-3 rounded-xl transition-all text-sm {{ domaine.id == domaineActif.id ? 'bg-blue-700 text-white shadow-lg translate-x-2' : 'text-gray-600 hover:bg-blue-50 hover:text-blue-700' }}">
+                            {{ domaine.libelle }}
+                        </a>
+                    </li>
+                {% endfor %}
+            </ul>
+        </aside>
+
+        {# --- COLONNE DROITE : CONTENU PRINCIPAL --- #}
+        <div class="flex-1 p-4 md:p-8">
+            <div class="mb-8"> 
+                <h1 class="text-4xl font-black text-blue-900 leading-none">{{ domaineActif.libelle }}</h1>
+                <p class="text-gray-500 mt-2 font-medium">Tableau de bord de suivi des indicateurs</p>
+            </div>
+
+            {# --- BLOC DE FILTRES --- #}
+            <form id="filterForm" method="GET" class="space-y-6 bg-white p-6 rounded-3xl shadow-xl border border-gray-100">
+                
+                {# 1. CHOIX DE LA FRÉQUENCE #}
+                <div>
+                    <label class="block text-sm font-bold text-gray-700 mb-3 ml-1">1. Choisissez une fréquence</label>
+                    <div class="flex flex-wrap gap-3">
+                        {% for freq in ['Annuelle', 'Semestrielle', 'Trimestrielle', 'Mensuelle'] %}
+                            <label class="cursor-pointer">
+                                <input type="radio" name="frequence" value="{{ freq }}" 
+                                       class="peer sr-only frequence-radio" 
+                                       {{ queryFreq == freq ? 'checked' : '' }}>
+                                <div class="px-6 py-2.5 rounded-full border-2 border-gray-100 text-sm font-bold transition-all peer-checked:border-blue-600 peer-checked:bg-blue-50 peer-checked:text-blue-700 hover:bg-gray-50">
+                                    {{ freq }}
+                                </div>
+                            </label>
+                        {% endfor %}
+                    </div>
+                </div>
+
+                {# 2. CHOIX DES INDICATEURS #}
+                <div id="section-indicateurs" class="hidden animate-fade-in">
+                    <label class="block text-sm font-bold text-gray-700 mb-3 ml-1">2. Sélectionnez l'indicateur</label>
+                    <div id="list-indicateurs" class="flex flex-wrap gap-2">
+                        {# Injecté par JS #}
+                    </div>
+                </div>
+
+                {# 3. CHOIX DES SOUS-INDICATEURS #}
+                <div id="section-sous-indicateurs" class="mb-6 p-4 bg-blue-50/50 rounded-xl border border-blue-100 hidden overflow-y-auto max-h-40 scrollbar-thin scrollbar-thumb-blue-200">
+                    <label class="text-xs font-bold text-blue-800 uppercase tracking-wider mb-3 sticky top-0 bg-blue-50/50 py-1"> Sous-Indicateurs disponibles </label>
+                    <div id="list-sous-indicateurs" class="flex flex-wrap gap-2">
+                        {# Injecté par JS #}
+                    </div>
+                </div>
+
+                {# --- BLOC : FILTRE PAR ANNÉES --- #}
+                <div id="section-filtre-annees" class="hidden pt-4 border-t border-gray-100">
+                    <label class="block text-sm font-bold text-gray-700 mb-3 ml-1">Filtrer par plage d'années (Optionnel)</label>
+                    <div class="grid grid-cols-2 md:grid-cols-4 gap-4">
+                        <div>
+                            <select id="annee_debut" name="annee_debut" class="w-full rounded-xl border-gray-200 text-sm focus:ring-blue-500 shadow-sm">
+                                <option value="">Année début...</option>
+                            </select>
+                        </div>
+                        <div>
+                            <select id="annee_fin" name="annee_fin" class="w-full rounded-xl border-gray-200 text-sm focus:ring-blue-500 shadow-sm">
+                                <option value="">Année fin...</option>
+                            </select>
+                        </div>
+                    </div>
+                </div>
+
+                {# 4. PLAGE DE PÉRIODES ET VALIDATION #}
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-4 pt-4 border-t border-gray-100 items-end">
+                    <div>
+                        <label class="block text-xs font-bold text-gray-400 uppercase mb-2 ml-1">De la période</label>
+                        <select id="periode_debut" name="periode_debut" class="w-full rounded-xl border-gray-200 text-sm focus:ring-blue-500 shadow-sm">
+                            <option value="">Début...</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold text-gray-400 uppercase mb-2 ml-1">À la période</label>
+                        <select id="periode_fin" name="periode_fin" class="w-full rounded-xl border-gray-200 text-sm focus:ring-blue-500 shadow-sm">
+                            <option value="">Fin...</option>
+                        </select>
+                    </div>
+                    <button type="submit" class="w-full bg-blue-700 hover:bg-blue-800 text-white font-bold py-3 px-6 rounded-xl transition-all shadow-lg hover:shadow-blue-200 flex items-center justify-center gap-2">
+                        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
+                        Afficher les données
+                    </button>
+                </div>
+            </form>
+
+            {# --- AFFICHAGE DES RÉSULTATS --- #}
+            {% if valeurs is not empty %}
+                <div class="mt-12 space-y-8">
+                    <div class="flex justify-end gap-3">
+                        <button onclick="lancerExport('excel')" class="flex items-center gap-2 bg-emerald-600 text-white px-4 py-2 rounded-lg text-sm font-bold hover:bg-emerald-700 shadow-md">
+                            Télécharger en Excel
+                        </button>
+                        <button onclick="lancerExport('csv')" class="flex items-center gap-2 bg-gray-800 text-white px-4 py-2 rounded-lg text-sm font-bold hover:bg-black shadow-md">
+                            Télécharger en CSV
+                        </button>
+                    </div>
+
+                    <div class="relative overflow-x-auto max-h-[500px] max-w-[800px] scrollbar-thin scrollbar-thumb-gray-300">
+                        <table id="tableDonnees" class="min-w-full text-left border-collapse border-spacing-0 border-t border-l border-gray-300">
+                            <thead>
+                                <tr class="bg-gray-100">
+                                    <th class="p-4 text-[10px] font-black text-gray-500 uppercase border-r border-b border-gray-300 sticky top-0 left-0 bg-gray-100 z-30 w-32">Périodes</th>
+                                    {% for nomCol in entetesSousIndicateurs %}
+                                        <th class="p-4 text-[10px] font-black text-gray-500 uppercase border-r border-b border-gray-300 sticky top-0 bg-gray-100 z-20 text-center min-w-[150px]">{{ nomCol }}</th>
+                                    {% endfor %}
+                                </tr>
+                            </thead>
+                            <tbody class="divide-y divide-gray-200">
+                                {% for periode, colonnes in tableauCroise %}
+                                    <tr class="table-row">
+                                        <td class="p-4 text-sm font-bold text-blue-900 sticky left-0 bg-white border-r border-b border-gray-300 z-10">{{ periode }}</td>
+                                        {% for nomCol in entetesSousIndicateurs %}
+                                            <td class="p-4 text-sm text-center text-gray-600 font-medium border-r border-b border-gray-300 transition-colors hover:bg-gray-200 cursor-default">
+                                                {{ colonnes[nomCol] is defined ? colonnes[nomCol]|number_format(2, ',', ' ') : '-' }}
+                                            </td>
+                                        {% endfor %}
+                                    </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+
+                    <div class="mt-8 bg-white p-8 rounded-2xl shadow-sm border border-gray-100">
+                        <h3 class="text-xs font-black text-gray-400 uppercase tracking-widest mb-8 flex items-center">
+                            <span class="w-8 h-[2px] bg-blue-700 mr-3"></span> Visualisation Graphique
+                        </h3>
+                        <div id="mainChart"></div>
+                    </div>
+                </div>
+            {% endif %}
+        </div>
+    </div>
+
+    {# --- SCRIPTS JS --- #}
+    <script src="https://cdn.jsdelivr.net/npm/apexcharts"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+
+    <script>
+    document.addEventListener('DOMContentLoaded', () => {
+        const sectionInd = document.getElementById('section-indicateurs');
+        const listInd = document.getElementById('list-indicateurs');
+        const sectionSousInd = document.getElementById('section-sous-indicateurs');
+        const listSousInd = document.getElementById('list-sous-indicateurs');
+        const sectionAnnee = document.getElementById('section-filtre-annees');
+        const anneeDebut = document.getElementById('annee_debut');
+        const anneeFin = document.getElementById('annee_fin');
+        const selectDebut = document.getElementById('periode_debut');
+        const selectFin = document.getElementById('periode_fin');
+
+        const savedInds = {{ queryInds|json_encode|raw }};
+        const savedSousInds = {{ querySousInds|json_encode|raw }};
+        
+        // Variable globale pour stocker toutes les périodes de l'indicateur sélectionné
+        let toutesLesPeriodes = [];
+
+        // --- FONCTIONS UTILITAIRES ---
+        function remplirSelect(target, items, isObject) {
+            target.innerHTML = '<option value="">Choisir...</option>';
+            items.forEach(item => {
+                const value = isObject ? item.id : item;
+                const text = isObject ? item.libelle : item;
+                target.innerHTML += `<option value="${value}">${text}</option>`;
+            });
+        }
+
+        function viderPlagePeriodique(message) {
+            selectDebut.innerHTML = `<option value="">${message}</option>`;
+            selectFin.innerHTML = `<option value="">${message}</option>`;
+        }
+
+        function remplirPlagePeriodique(liste) {
+            remplirSelect(selectDebut, liste, true);
+            remplirSelect(selectFin, liste, true);
+        }
+
+        // --- 1. CHARGEMENT DES INDICATEURS ---
+        function loadIndicateurs(freq) {
+            if (!freq) return;
+            const url = "{{ path('api_get_indicateurs_par_frequence', {domaineId: domaineActif.id, frequence: '__FREQ__'}) }}".replace('__FREQ__', freq);
+            fetch(url).then(res => res.json()).then(data => {
+                sectionInd.classList.remove('hidden');
+                sectionSousInd.classList.add('hidden');
+                sectionAnnee.classList.add('hidden');
+                viderPlagePeriodique("En attente de sélection...");
+
+                if (data.length > 0) {
+                    listInd.innerHTML = data.map(ind => {
+                        const isChecked = savedInds.includes(ind.id.toString()) ? 'checked' : '';
+                        return `
+                            <label class="cursor-pointer">
+                                <input type="radio" name="filtre_indicateur[]" value="${ind.id}" ${isChecked} class="peer sr-only indicateur-checkbox">
+                                <div class="px-4 py-2 text-xs font-bold text-gray-600 bg-white border border-gray-200 rounded-full transition-all peer-checked:bg-blue-600 peer-checked:text-white peer-checked:border-blue-600 hover:bg-gray-50">${ind.libelle}</div>
+                            </label>`;
+                    }).join('');
+                    const activeInd = document.querySelector('.indicateur-checkbox:checked');
+                    if (activeInd) loadInitialData(activeInd.value, freq);
+                }
+            });
+        }
+
+        // --- 2. CHARGEMENT INITIAL (SOUS-IND ET TOUTES LES PÉRIODES) ---
+        function loadInitialData(indId, freq) {
+            // A. Charger les Sous-Indicateurs
+            const urlSousInd = "{{ path('api_get_sous_indicateurs', {indicateurId: '999', frequence: '__FREQ__'}) }}".replace('999', indId).replace('__FREQ__', freq);
+            fetch(urlSousInd).then(res => res.json()).then(data => {
+                if (data.length > 0) {
+                    sectionSousInd.classList.remove('hidden');
+                    listSousInd.innerHTML = data.map(si => {
+                        const isChecked = (savedSousInds.includes(si.id.toString())) ? 'checked' : '';
+                        return `
+                            <label class="cursor-pointer">
+                                <input type="checkbox" name="filtre_sous_indicateur[]" value="${si.id}" ${isChecked} class="peer sr-only">
+                                <div class="px-3 py-1.5 text-[11px] font-bold border rounded-lg transition-all bg-white text-gray-500 border-gray-200 peer-checked:bg-blue-50 peer-checked:text-blue-700 peer-checked:border-blue-700">${si.libelle}</div>
+                            </label>`;
+                    }).join('');
+                }
+            });
+
+            // B. Charger TOUTES les périodes de l'indicateur
+            const urlPeriodes = "{{ path('api_get_periodes', {indicateurId: '999', frequence: '__FREQ__'}) }}"
+                .replace('999', indId)
+                .replace('__FREQ__', freq);
+
+            fetch(urlPeriodes).then(res => res.json()).then(periodes => {
+                toutesLesPeriodes = periodes; // On sauvegarde tout localement
+
+                if (freq === 'Annuelle') {
+                    // Si Annuel, on cache les années et on remplit la plage avec les périodes directement
+                    sectionAnnee.classList.add('hidden');
+                    remplirPlagePeriodique(toutesLesPeriodes);
+                } else {
+                    // Sinon, on affiche le bloc années et on extrait les années uniques
+                    sectionAnnee.classList.remove('hidden');
+                    
+                    // Extraction sécurisée des années uniques triées
+                    const anneesUniques = [...new Set(toutesLesPeriodes
+                        .filter(p => p && p.annee)
+                        .map(p => parseInt(p.annee, 10))
+                    )].sort((a, b) => a - b);
+                    
+                    remplirSelect(anneeDebut, anneesUniques, false);
+                    remplirSelect(anneeFin, anneesUniques, false);
+                    
+                    viderPlagePeriodique("Sélectionnez une plage d'années d'abord");
+                }
+            });
+        }
+
+        // --- 3. FILTRAGE LOCAL PAR PLAGE D'ANNÉES ---
+        function filtrerPeriodesParAnnee() {
+            const debStr = anneeDebut.value;
+            const finStr = anneeFin.value;
+
+            if (debStr && finStr) {
+                const deb = parseInt(debStr, 10);
+                const fin = parseInt(finStr, 10);
+                
+                const min = Math.min(deb, fin);
+                const max = Math.max(deb, fin);
+
+                // On filtre les périodes locales
+                const periodesFiltrees = toutesLesPeriodes.filter(p => {
+                    const anneeP = parseInt(p.annee, 10);
+                    return anneeP >= min && anneeP <= max;
+                });
+
+                remplirPlagePeriodique(periodesFiltrees);
+            }
+        }
+
+        // --- ÉVÉNEMENTS ---
+        document.addEventListener('change', (e) => {
+            if (e.target.classList.contains('frequence-radio')) {
+                loadIndicateurs(e.target.value);
+            }
+            if (e.target.classList.contains('indicateur-checkbox')) {
+                const freq = document.querySelector('.frequence-radio:checked').value;
+                loadInitialData(e.target.value, freq);
+            }
+            if (e.target.id === 'annee_debut' || e.target.id === 'annee_fin') {
+                filtrerPeriodesParAnnee();
+            }
+        });
+
+        // Trigger initial au chargement de la page
+        const activeFreq = document.querySelector('.frequence-radio:checked');
+        if (activeFreq) loadIndicateurs(activeFreq.value);
+
+        // --- APEXCHARTS ET EXPORT (INCHANGÉ) ---
+        {% if valeurs is not empty %}
+            new ApexCharts(document.querySelector("#mainChart"), {
+                series: {{ chartSeries|raw }},
+                chart: { type: 'area', height: 400, toolbar: { show: true } },
+                xaxis: { categories: {{ chartLabels|raw }} },
+                stroke: { curve: 'smooth', width: 3 },
+                colors: ['#1D4ED8', '#10B981', '#F59E0B', '#EF4444'],
+                fill: { type: 'gradient', gradient: { shadeIntensity: 1, opacityFrom: 0.45, opacityTo: 0.05 } }
+            }).render();
+        {% endif %}
+    });
+
+    function lancerExport(type) {
+        const table = document.getElementById("tableDonnees");
+        if (!table) return;
+        const wb = XLSX.utils.book_new();
+        const ws = XLSX.utils.table_to_sheet(table);
+        XLSX.utils.book_append_sheet(wb, ws, "Statistiques");
+        const name = "Export_{{ domaineActif.code }}_" + new Date().toLocaleDateString();
+        type === 'excel' ? XLSX.writeFile(wb, name + ".xlsx") : XLSX.writeFile(wb, name + ".csv", { bookType: 'csv' });
+    }
+    </script>
+
+    <style>
+        .animate-fade-in { animation: fadeIn 0.4s ease-out; }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+        .overflow-x-auto::-webkit-scrollbar { height: 8px; }
+        .overflow-x-auto::-webkit-scrollbar-track { background: #f1f1f1; border-radius: 10px; }
+        .overflow-x-auto::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 10px; }
+    </style>
+{% endblock %}
