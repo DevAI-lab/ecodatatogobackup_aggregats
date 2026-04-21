@@ -1,6 +1,6 @@
 {% extends 'base.html.twig' %}
 
-{% block title %}Importation de Données - Mémo World{% endblock %}
+{% block title %} Importation de Données économiques {% endblock %}
 
 {% block body %}
 <div class="container mx-auto px-4 py-8 max-w-5xl overflow-hidden">
@@ -13,8 +13,8 @@
 
     {# --- EN-TÊTE --- #}
     <div class="mb-8">
-        <h1 class="text-3xl font-black text-gray-800 tracking-tighter">CHARGEMENT DES DONNÉES</h1>
-        <p class="text-gray-500 italic">Configurez votre périmètre avant d'importer vos fichiers.</p>
+        <h1 class="text-3xl font-black text-gray-800 tracking-tighter"> IMPORTATION DES DONNÉES</h1>
+        <p class="text-gray-500 italic">Configurez ici votre périmètre avant d'importer vos fichiers.</p>
     </div>
 
     <div class="grid grid-cols-1 md:grid-cols-3 gap-8">
@@ -27,6 +27,7 @@
             </div>
             
             <div class="space-y-4">
+            
                 <div>
                     <label class="block text-xs font-black uppercase text-gray-400 mb-1">Domaine</label>
                     <select id="select-domaine" class="w-full p-3 bg-gray-50 border-none rounded-xl text-sm font-semibold focus:ring-2 focus:ring-blue-500">

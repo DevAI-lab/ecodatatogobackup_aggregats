@@ -4,23 +4,30 @@ namespace App\Controller;
 
 use App\Entity\DomaineEconomique;
 use App\Entity\Indicateur;
-use PhpOffice\PhpSpreadsheet\Cell\Coordinate;
+use App\Entity\ImportLog; // CORRECTIF : Import indispensable
 use App\Service\SmartImportService;
 use App\Repository\DomaineEconomiqueRepository;
 use App\Repository\IndicateurRepository;
 use App\Repository\PeriodeRepository;
 use App\Repository\ValeurIndicateurRepository;
+use App\Entity\User;
 use Doctrine\ORM\EntityManagerInterface;
+use PhpOffice\PhpSpreadsheet\Cell\Coordinate;
 use PhpOffice\PhpSpreadsheet\Spreadsheet;
 use PhpOffice\PhpSpreadsheet\Writer\Xlsx;
-use PhpOffice\PhpSpreadsheet\Style\Protection; // Import ajouté pour la protection
+use PhpOffice\PhpSpreadsheet\Style\Protection;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 use Symfony\Component\Routing\Attribute\Route;
+use Symfony\Component\Security\Http\Attribute\IsGranted;
 
+/**
+ * Contrôleur gérant les flux de données de Mémo World.
+ * Sécurisé par rôles et par périmètre économique (Voters).
+ */
 class ImportExportController extends AbstractController
 {
     private $importService;
@@ -32,20 +39,40 @@ class ImportExportController extends AbstractController
         $this->em = $em;
     }
 
+    /**
+     * Page principale : Filtre les domaines selon les droits de l'utilisateur connecté.
+     */
     #[Route('/importation', name: 'app_import_index')]
+    #[IsGranted('ROLE_USER')]
     public function index(DomaineEconomiqueRepository $domaineRepo): Response
     {
+        /** @var \App\Entity\User $user */
+        $user = $this->getUser();
+        
+        // Désormais, l'IDE comprend que $user est une instance de ton entité
+        $domaines = $this->isGranted('ROLE_MANAGER') 
+            ? $domaineRepo->findAll() 
+            : $user->getDomaines();
+
         return $this->render('import/import_index.html.twig', [
-            'domaines' => $domaineRepo->findAll(),
+            'domaines' => $domaines,
         ]);
     }
 
+    /**
+     * API pour charger les indicateurs d'un domaine sélectionné.
+     */
     #[Route('/api/indicateurs/{id}', name: 'api_indicateurs_by_domaine', methods: ['GET'])]
     public function getIndicateursByDomaine(
         DomaineEconomique $domaine, 
         IndicateurRepository $repo,
         ValeurIndicateurRepository $valeurRepo
     ): JsonResponse {
+        // Sécurité : Vérifier si l'utilisateur a le droit d'accéder à ce domaine
+        if (!$this->isGranted('DOMAINE_IMPORT', $domaine)) {
+            return new JsonResponse(['error' => 'Accès non autorisé à ce domaine'], 403);
+        }
+
         $indicateurs = $repo->findBy(['domaineEconomique' => $domaine]);
         
         $data = array_map(function($ind) use ($valeurRepo) {
@@ -62,6 +89,9 @@ class ImportExportController extends AbstractController
         return new JsonResponse($data);
     }
 
+    /**
+     * Génère un template Excel sécurisé et pré-rempli.
+     */
     #[Route('/export/template/{id}', name: 'app_export_template')]
     public function generateTemplate(
         Request $request, 
@@ -70,12 +100,14 @@ class ImportExportController extends AbstractController
         PeriodeRepository $periodeRepo
     ): StreamedResponse {
         
-        // 1. Récupération des paramètres (Y compris la plage précise envoyée par le JS)
+        // Vérification de sécurité sur le domaine rattaché
+        $this->denyAccessUnlessGranted('DOMAINE_IMPORT', $indicateur->getDomaineEconomique());
+
         $anneeDebut = (int)$request->query->get('debut', date('Y'));
         $anneeFin = (int)$request->query->get('fin', date('Y'));
         $frequence = $request->query->get('frequence'); 
-        $periodeDebutPrecise = $request->query->get('periode_debut'); // Ex: "Mars-21"
-        $periodeFinPrecise = $request->query->get('periode_fin');     // Ex: "Août-23"
+        $periodeDebutPrecise = $request->query->get('periode_debut'); 
+        $periodeFinPrecise = $request->query->get('periode_fin'); 
 
         if (!$frequence) {
             $uneValeur = $valeurRepo->findOneBy(['indicateur' => $indicateur]);
@@ -86,123 +118,43 @@ class ImportExportController extends AbstractController
         $sheet = $spreadsheet->getActiveSheet();
         $sheet->setTitle('Template Importation');
 
-        // --- PROTECTION DE LA FEUILLE (Verrouillage global activé) ---
+        // PROTECTION : Empêche la modification des libellés et structures
         $sheet->getProtection()->setPassword('MemoWorldSecretKey');
         $sheet->getProtection()->setSheet(true);
 
-        // 2. Récupération du contexte
         $domaine = $indicateur->getDomaineEconomique();
         $sousIndicateurs = $indicateur->getSousIndicateur(); 
         $uneValeur = $valeurRepo->findOneBy(['indicateur' => $indicateur]);
         $uniteLibelle = $uneValeur?->getUnite()?->getLibelle() ?? 'Valeur';
 
-        // --- EN-TÊTE (Métadonnées) ---
-        $sheet->setCellValue('A1', 'DOMAINE')->getStyle('A1')->getFont()->setBold(true);
-        $sheet->setCellValue('B1', $domaine?->getLibelle());
-        $sheet->setCellValue('A2', 'INDICATEUR')->getStyle('A2')->getFont()->setBold(true);
-        $sheet->setCellValue('B2', $indicateur->getLibelle());
-        $sheet->setCellValue('A3', 'FREQUENCE')->getStyle('A3')->getFont()->setBold(true);
-        $sheet->setCellValue('B3', $frequence);
-        $sheet->setCellValue('A4', 'UNITE')->getStyle('A4')->getFont()->setBold(true);
-        $sheet->setCellValue('B4', $uniteLibelle);
+        // Construction du Header
+        $this->buildExcelHeader($sheet, $domaine, $indicateur, $frequence, $uniteLibelle, $sousIndicateurs);
 
-        // --- LIGNE DE TITRES (Ligne 7) ---
-        $sheet->setCellValue('A7', 'PERIODE')->getStyle('A7')->getFont()->setBold(true);
-        $col = 'B';
-        foreach ($sousIndicateurs as $si) {
-            $sheet->setCellValue($col . '7', strtoupper($si->getLibelle()));
-            $sheet->getStyle($col . '7')->getFont()->setBold(true);
-            $sheet->getComment($col . '7')->getText()->createTextRun('SI_ID:' . $si->getId());
-            $col++;
-        }
+        // Génération des périodes
+        $listeGlobale = $this->generatePeriodLabels($anneeDebut, $anneeFin, $frequence);
 
-        // --- 3. GÉNÉRATION VIRTUELLE DES LIBELLÉS DE PÉRIODE ---
-        $listeGlobale = [];
-        for ($annee = $anneeDebut; $annee <= $anneeFin; $annee++) {
-            if ($frequence === 'Annuelle') {
-                $listeGlobale[] = (string)$annee;
-            } 
-            elseif ($frequence === 'Trimestrielle') {
-                for ($i = 1; $i <= 4; $i++) {
-                    $listeGlobale[] = "T$i $annee"; 
-                }
-            } 
-            elseif ($frequence === 'Mensuelle') {
-                $mois = ['Janv', 'Fév', 'Mars', 'Avr', 'Mai', 'Juin', 'Juil', 'Août', 'Sept', 'Oct', 'Nov', 'Déc'];
-                foreach ($mois as $m) {
-                    $listeGlobale[] = $m . "-" . substr((string)$annee, -2);
-                }
-            }
-        }
+        // Filtrage de la plage précise
+        $listeLibellesFinaux = $this->filterPreciseRange($listeGlobale, $frequence, $periodeDebutPrecise, $periodeFinPrecise);
 
-        // --- MODIFICATION : FILTRAGE DE LA PLAGE PRÉCISE ---
-        $listeLibellesFinaux = [];
-        if ($frequence !== 'Annuelle' && $periodeDebutPrecise && $periodeFinPrecise) {
-            $startReached = false;
-            foreach ($listeGlobale as $lib) {
-                if ($lib === $periodeDebutPrecise) $startReached = true;
-                
-                if ($startReached) {
-                    $listeLibellesFinaux[] = $lib;
-                }
-                
-                if ($lib === $periodeFinPrecise) break; // On arrête dès qu'on a atteint la fin
-            }
-        } else {
-            // S'il n'y a pas de sélection précise (ex: Annuel), on prend tout
-            $listeLibellesFinaux = $listeGlobale;
-        }
-
-        // --- 4. REMPLISSAGE DES LIGNES (Ligne 8+) ---
+        // Remplissage des données existantes (pour mise à jour)
         $currentRow = 8;
         foreach ($listeLibellesFinaux as $libelle) {
             $sheet->setCellValue('A' . $currentRow, $libelle);
-            
             $periodeExistante = $periodeRepo->findOneBy(['libelle' => $libelle, 'typePeriode' => $frequence]);
             
             $colData = 'B';
             foreach ($sousIndicateurs as $si) {
                 if ($periodeExistante) {
-                    $valeurObj = $valeurRepo->findOneBy([
-                        'sousIndicateur' => $si, 
-                        'periode' => $periodeExistante
-                    ]);
-                    if ($valeurObj) {
-                        $sheet->setCellValue($colData . $currentRow, $valeurObj->getValeur());
-                    }
+                    $valObj = $valeurRepo->findOneBy(['sousIndicateur' => $si, 'periode' => $periodeExistante]);
+                    if ($valObj) $sheet->setCellValue($colData . $currentRow, $valObj->getValeur());
                 }
                 $colData++;
             }
             $currentRow++;
         }
 
-        // --- STYLE ET DÉVERROUILLAGE FINAL ---
-        $lastCol = $sheet->getHighestColumn();
-        $totalRows = $currentRow - 1;
-        
-        if ($totalRows >= 7) {
-            // Ajout des bordures
-            $sheet->getStyle("A7:{$lastCol}{$totalRows}")
-                ->getBorders()
-                ->getAllBorders()
-                ->setBorderStyle(\PhpOffice\PhpSpreadsheet\Style\Border::BORDER_THIN);
-                
-            // DÉVERROUILLAGE DES CELLULES DE DONNÉES UNIQUEMENT (De B8 jusqu'à la fin)
-            if ($totalRows >= 8) {
-                $sheet->getStyle("B8:{$lastCol}{$totalRows}")
-                    ->getProtection()
-                    ->setLocked(Protection::PROTECTION_UNPROTECTED);
-            }
-        }
-        
-        // Ajustement automatique de la largeur des colonnes
-        $lastColIndex = Coordinate::columnIndexFromString($lastCol);
-        for ($i = 1; $i <= $lastColIndex; $i++) {
-            $columnID = Coordinate::stringFromColumnIndex($i);
-            $sheet->getColumnDimension($columnID)->setAutoSize(true);
-        }
+        $this->finalizeExcelStyle($sheet, $currentRow);
 
-        // --- SORTIE ---
         $writer = new Xlsx($spreadsheet);
         $fileName = 'Template_' . str_replace(' ', '_', $indicateur->getLibelle()) . '.xlsx';
 
@@ -211,10 +163,12 @@ class ImportExportController extends AbstractController
         }, 200, [
             'Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
             'Content-Disposition' => 'attachment;filename="' . $fileName . '"',
-            'Cache-Control' => 'max-age=0',
         ]);
     }
 
+    /**
+     * ANALYSE : Première étape de l'import (Simulation)
+     */
     #[Route('/import/analyze', name: 'app_import_analyze', methods: ['POST'])]
     public function analyze(Request $request, IndicateurRepository $indRepo): JsonResponse
     {
@@ -226,56 +180,125 @@ class ImportExportController extends AbstractController
         }
 
         $indicateur = $indRepo->find($indicateurId);
-        
-        try {
-            $rapport = $this->importService->importerFichier(
-                $file->getPathname(), 
-                $indicateur->getDomaineEconomique(), 
-                true 
-            );
+        if (!$indicateur) return new JsonResponse(['error' => 'Indicateur introuvable'], 404);
 
+        // CORRECTIF SÉCURITÉ : Définir le domaine avant le check de sécurité
+        $domaine = $indicateur->getDomaineEconomique();
+        $this->denyAccessUnlessGranted('DOMAINE_IMPORT', $domaine);
+
+        try {
+            $rapport = $this->importService->importerFichier($file->getPathname(), $domaine, true);
             return new JsonResponse($rapport);
         } catch (\Exception $e) {
             return new JsonResponse(['error' => $e->getMessage()], 500);
         }
     }
 
+    /**
+     * CONFIRMATION : Enregistrement final et Journalisation
+     */
     #[Route('/import/confirm', name: 'app_import_confirm', methods: ['POST'])]
-    public function confirm(
-        Request $request, 
-        IndicateurRepository $indRepo,
-        SmartImportService $importService
-    ): JsonResponse {
+    public function confirm(Request $request, IndicateurRepository $indRepo): JsonResponse {
 
         $file = $request->files->get('file');
         $indicateurId = $request->request->get('indicateurId');
 
-        if (!$file || !$indicateurId) {
-            return new JsonResponse(['status' => 'error', 'message' => 'Données manquantes.'], 400);
-        }
-
         $indicateur = $indRepo->find($indicateurId);
-        if (!$indicateur) {
-            return new JsonResponse(['status' => 'error', 'message' => 'Indicateur introuvable.'], 404);
-        }
+        if (!$indicateur) return new JsonResponse(['status' => 'error', 'message' => 'Indicateur introuvable.'], 404);
+
+        // CORRECTIF SÉCURITÉ : Définir le domaine avant le check de sécurité
+        $domaine = $indicateur->getDomaineEconomique();
+        $this->denyAccessUnlessGranted('DOMAINE_IMPORT', $domaine);
 
         try {
-            $rapport = $importService->importerFichier(
-                $file->getPathname(), 
-                $indicateur->getDomaineEconomique(), 
-                false 
-            );
+            $rapport = $this->importService->importerFichier($file->getPathname(), $domaine, false);
+
+            // LOGGING : Traçabilité de l'action
+            $history = new ImportLog();
+            $history->setAuteur($this->getUser());
+            $history->setDomaine($domaine);
+            $history->setType('IMPORT');
+            $history->setMessage("Succès : " . $rapport['succes'] . " données importées pour " . $indicateur->getLibelle());
+
+            $this->em->persist($history);
+            $this->em->flush();
 
             return new JsonResponse([
                 'status' => 'success', 
-                'message' => $rapport['succes'] . ' données ont été enregistrées avec succès.'
+                'message' => $rapport['succes'] . ' données enregistrées.'
             ]);
 
         } catch (\Exception $e) {
-            return new JsonResponse([
-                'status' => 'error', 
-                'message' => 'Erreur lors de l\'enregistrement : ' . $e->getMessage()
-            ], 500);
+            return new JsonResponse(['status' => 'error', 'message' => $e->getMessage()], 500);
         }
+    }
+
+    // --- MÉTHODES PRIVÉES DE STRUCTURATION (Lisibilité accrue) ---
+
+    private function buildExcelHeader($sheet, $domaine, $indicateur, $frequence, $unite, $sousIndicateurs) {
+        $sheet->setCellValue('A1', 'DOMAINE')->getStyle('A1')->getFont()->setBold(true);
+        $sheet->setCellValue('B1', $domaine?->getLibelle());
+        $sheet->setCellValue('A2', 'INDICATEUR')->getStyle('A2')->getFont()->setBold(true);
+        $sheet->setCellValue('B2', $indicateur->getLibelle());
+        $sheet->setCellValue('A3', 'FREQUENCE')->getStyle('A3')->getFont()->setBold(true);
+        $sheet->setCellValue('B3', $frequence);
+        $sheet->setCellValue('A4', 'UNITE')->getStyle('A4')->getFont()->setBold(true);
+        $sheet->setCellValue('B4', $unite);
+
+        $sheet->setCellValue('A7', 'PERIODE')->getStyle('A7')->getFont()->setBold(true);
+        $col = 'B';
+        foreach ($sousIndicateurs as $si) {
+            $cell = $col . '7';
+            $sheet->setCellValue($cell, strtoupper($si->getLibelle()));
+            $sheet->getStyle($cell)->getFont()->setBold(true);
+            $sheet->getComment($cell)->getText()->createTextRun('SI_ID:' . $si->getId());
+            $col++;
+        }
+    }
+
+    private function generatePeriodLabels($anneeDebut, $anneeFin, $frequence) {
+        $liste = [];
+        for ($annee = $anneeDebut; $annee <= $anneeFin; $annee++) {
+            if ($frequence === 'Annuelle') $liste[] = (string)$annee;
+            elseif ($frequence === 'Trimestrielle') {
+                for ($i = 1; $i <= 4; $i++) $liste[] = "T$i $annee";
+            } elseif ($frequence === 'Mensuelle') {
+                $mois = ['Janv', 'Fév', 'Mars', 'Avr', 'Mai', 'Juin', 'Juil', 'Août', 'Sept', 'Oct', 'Nov', 'Déc'];
+                foreach ($mois as $m) $liste[] = $m . "-" . substr((string)$annee, -2);
+            }
+        }
+        return $liste;
+    }
+
+    private function filterPreciseRange($liste, $frequence, $start, $end) {
+        if ($frequence === 'Annuelle' || !$start || !$end) return $liste;
+        $final = [];
+        $recording = false;
+        foreach ($liste as $lib) {
+            if ($lib === $start) $recording = true;
+            if ($recording) $final[] = $lib;
+            if ($lib === $end) break;
+        }
+        return count($final) > 0 ? $final : $liste;
+    }
+
+    private function finalizeExcelStyle($sheet, $currentRow) {
+        $lastCol = $sheet->getHighestColumn();
+        $totalRows = $currentRow - 1;
+        if ($totalRows >= 7) {
+            $sheet->getStyle("A7:{$lastCol}{$totalRows}")->getBorders()->getAllBorders()->setBorderStyle(\PhpOffice\PhpSpreadsheet\Style\Border::BORDER_THIN);
+            if ($totalRows >= 8) {
+                // Déverrouillage des zones de saisie uniquement
+                $sheet->getStyle("B8:{$lastCol}{$totalRows}")->getProtection()->setLocked(Protection::PROTECTION_UNPROTECTED);
+            }
+        }
+        // Auto-size pour toutes les colonnes, même après 'Z'
+        $col = 'A';
+        while ($col !== $lastCol) {
+            $sheet->getColumnDimension($col)->setAutoSize(true);
+            $col++; // PHP transforme intelligemment 'Z' en 'AA', 'AA' en 'AB', etc.
+        }
+        // N'oublie pas la toute dernière colonne
+        $sheet->getColumnDimension($lastCol)->setAutoSize(true);
     }
 }

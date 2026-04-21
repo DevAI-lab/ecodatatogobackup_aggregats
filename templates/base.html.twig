@@ -13,7 +13,7 @@
 
     <script src="https://cdn.sheetjs.com/xlsx-latest/package/dist/xlsx.full.min.js"></script>
     
-    <title>{% block title %}Ministère de l’Économie{% endblock %}</title>
+    <title>{% block title %} DGEAE {% endblock %}</title>
 
     {% block stylesheets %}
         {{ encore_entry_link_tags('app') }}
@@ -74,11 +74,40 @@
 <body class="bg-gray-100 text-gray-900">
 
 <header class="bg-blue-900 text-white shadow-md">
+    <style>
+            /* Centralise tes styles personnalisés ici */
+            .btn-primary { @apply bg-blue-600 text-white px-4 py-2 rounded-lg hover:bg-blue-700 transition; }
+            .card-admin { @apply bg-white p-6 rounded-xl shadow-md border border-gray-100; }
+            .input-style { @apply w-full border-gray-300 rounded-lg shadow-sm focus:ring-blue-500; }
+        </style>
     <div class="max-w-7xl mx-auto px-6 py-4 flex justify-between items-center">
-        <h1 class="text-xl font-bold uppercase tracking-wide">Ministère de l’Économie</h1>
-        <nav class="space-x-6">
+        <h1 class="text-xl font-bold uppercase tracking-wide"> DGEAE </h1>
+        <nav class="space-x-6 flex items-center">
             <a href="#" class="hover:text-blue-200 transition">Accueil</a>
             <a href="{{ path('app_statistiques') }}" class="hover:text-blue-200 transition font-semibold">Statistiques</a>
+            
+            {# --- DÉBUT DES LIENS DYNAMIQUES --- #}
+            {% if app.user %}
+                <a href="{{ path('app_import_index') }}" class="hover:text-blue-200 transition font-semibold">Importations</a>
+                
+                {# Lien exclusif à l'Admin #}
+                {% if is_granted('ROLE_ADMIN') %}
+                    <a href="{{ path('app_admin_user_index') }}" class="hover:text-blue-200 transition font-semibold">Gestion Utilisateurs</a>
+                    <a href="{{ path('app_domaine_economique_index') }}" class="block p-2 hover: text-blue-200 ">Domaines Économiques</a>
+                {% endif %}
+
+                {# Bouton de déconnexion avec légère nuance de couleur pour le différencier #}
+                <a href="{{ path('app_logout') }}" class="text-red-300 hover:text-red-100 transition font-semibold text-sm ml-4">
+                    Déconnexion ({{ app.user.userIdentifier }})
+                </a>
+            {% else %}
+                {# Bouton de connexion #}
+                <a href="{{ path('app_login') }}" class="text-green-300 hover:text-green-100 transition font-semibold text-sm ml-4">
+                    Connexion
+                </a>
+            {% endif %}
+            {# --- FIN DES LIENS DYNAMIQUES --- #}
+
         </nav>
     </div>
 </header>

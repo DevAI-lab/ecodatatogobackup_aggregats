@@ -32,10 +32,11 @@ class SmartImportService
         $this->uniteRepo = $em->getRepository(Unite::class);
     }
 
-    /**
-     * @param bool $dryRun Si true, on ne flush rien et on retourne les données pour prévisualisation
+/**
+     * @param string $extension L'extension du fichier (csv, xlsx)
+     * @param bool $dryRun Si true, on ne flush rien
      */
-    public function importerFichier(string $cheminFichier, DomaineEconomique $domaineActif, bool $dryRun = false): array
+    public function importerFichier(string $cheminFichier, DomaineEconomique $domaineActif, string $extension, bool $dryRun = false): array
     {
         ini_set('memory_limit', '512M');
         set_time_limit(300);
@@ -44,20 +45,30 @@ class SmartImportService
             'succes' => 0, 
             'erreurs' => [], 
             'avertissements' => [],
-            'lignes' => [] // Pour la prévisualisation JS
+            'lignes' => []
         ];
 
         try {
-            $spreadsheet = IOFactory::load($cheminFichier);
+            // Configuration spéciale pour lire correctement les points-virgules des CSV
+            if (strtolower($extension) === 'csv') {
+                $reader = new \PhpOffice\PhpSpreadsheet\Reader\Csv();
+                $reader->setDelimiter(';');
+                $reader->setInputEncoding('UTF-8');
+                $spreadsheet = $reader->load($cheminFichier);
+            } else {
+                $spreadsheet = IOFactory::load($cheminFichier);
+            }
+            
             $sheet = $spreadsheet->getActiveSheet();
-            // toArray gère nativement les colonnes au-delà de Z (AA, AB, etc.)
             $rows = $sheet->toArray(null, true, true, true);
         } catch (\Exception $e) {
             $rapport['erreurs'][] = "Erreur de lecture : " . $e->getMessage();
             return $rapport;
         }
 
+        // ... le reste de ton code reste exactement le même à partir de :
         $this->cacheSI = [];
+        // ...
         $this->cacheIndicateurs = [];
         $indicateurActuel = null;
         $uniteActuelle = null;

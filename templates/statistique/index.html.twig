@@ -217,10 +217,15 @@
 
         // --- 2. CHARGEMENT INITIAL (SOUS-IND ET TOUTES LES PÉRIODES) ---
         function loadInitialData(indId, freq) {
+            // ÉTAPE CLÉ AJOUTÉE : On vide et on cache la zone AVANT de vérifier les nouveaux
+            listSousInd.innerHTML = '';
+            sectionSousInd.classList.add('hidden');
+
             // A. Charger les Sous-Indicateurs
             const urlSousInd = "{{ path('api_get_sous_indicateurs', {indicateurId: '999', frequence: '__FREQ__'}) }}".replace('999', indId).replace('__FREQ__', freq);
             fetch(urlSousInd).then(res => res.json()).then(data => {
                 if (data.length > 0) {
+                    // S'il y a des données, on affiche la section et on la remplit
                     sectionSousInd.classList.remove('hidden');
                     listSousInd.innerHTML = data.map(si => {
                         const isChecked = (savedSousInds.includes(si.id.toString())) ? 'checked' : '';
@@ -230,6 +235,9 @@
                                 <div class="px-3 py-1.5 text-[11px] font-bold border rounded-lg transition-all bg-white text-gray-500 border-gray-200 peer-checked:bg-blue-50 peer-checked:text-blue-700 peer-checked:border-blue-700">${si.libelle}</div>
                             </label>`;
                     }).join('');
+                } else {
+                    // S'il n'y a pas de données, on s'assure que la section reste cachée
+                    sectionSousInd.classList.add('hidden');
                 }
             });
 
@@ -305,13 +313,37 @@
 
         // --- APEXCHARTS ET EXPORT (INCHANGÉ) ---
         {% if valeurs is not empty %}
-            new ApexCharts(document.querySelector("#mainChart"), {
+           /* new ApexCharts(document.querySelector("#mainChart"), {
                 series: {{ chartSeries|raw }},
                 chart: { type: 'area', height: 400, toolbar: { show: true } },
                 xaxis: { categories: {{ chartLabels|raw }} },
                 stroke: { curve: 'smooth', width: 3 },
                 colors: ['#1D4ED8', '#10B981', '#F59E0B', '#EF4444'],
                 fill: { type: 'gradient', gradient: { shadeIntensity: 1, opacityFrom: 0.45, opacityTo: 0.05 } }
+            }).render(); */
+
+                // Remplace le bloc d'initialisation par celui-ci :
+            new ApexCharts(document.querySelector("#mainChart"), {
+                series: {{ chartSeries|raw }},
+                chart: { 
+                    type: 'area', 
+                    height: 400, 
+                    toolbar: { show: false } // On cache aussi la barre d'outils pour épurer
+                },
+                xaxis: { categories: {{ chartLabels|raw }} },
+                stroke: { curve: 'smooth', width: 2 }, // Ligne un peu plus fine (2 au lieu de 3)
+                
+                // --- AJOUTS POUR ALLÉGER ---
+                legend: { show: false },        // Supprime la liste des sous-indicateurs en bas
+                tooltip: { enabled: true },    //  l'étiquette qui suit la souris
+                markers: { size: 0 },           // Supprime les cercles sur chaque point de donnée
+                // ----------------------------
+
+                colors: ['#1D4ED8', '#10B981', '#F59E0B', '#EF4444'],
+                fill: { 
+                    type: 'gradient', 
+                    gradient: { shadeIntensity: 1, opacityFrom: 0.45, opacityTo: 0.05 } 
+                }
             }).render();
         {% endif %}
     });

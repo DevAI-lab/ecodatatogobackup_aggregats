@@ -37,10 +37,10 @@ class DomaineEconomique
     private ?\DateTimeImmutable $dateMiseAJour = null;
 
     #[ORM\Column(length: 55, nullable:true)]
-    private ?string $type_graphique = null;
+    private ?string $typeGraphique = null;
 
     #[ORM\Column(length: 25, nullable:true)]
-    private ?string $couleur_graphique= null;
+    private ?string $couleurGraphique= null;
 
     
     /**
@@ -49,9 +49,23 @@ class DomaineEconomique
     #[ORM\OneToMany(targetEntity: Indicateur::class, mappedBy: 'domaineEconomique')]
     private Collection $indicateur;
 
+    /**
+     * @var Collection<int, User>
+     */
+    #[ORM\ManyToMany(targetEntity: User::class, mappedBy: 'domaines')]
+    private Collection $users;
+
+    /**
+     * @var Collection<int, ImportLog>
+     */
+    #[ORM\OneToMany(targetEntity: ImportLog::class, mappedBy: 'domaine')]
+    private Collection $importLogs;
+
     public function __construct()
     {
         $this->indicateur = new ArrayCollection();
+        $this->users = new ArrayCollection();
+        $this->importLogs = new ArrayCollection();
     }
 
     public function getId(): ?int
@@ -151,26 +165,26 @@ class DomaineEconomique
         return $this->indicateur;
     }
 
-     public function getType_graphique(): ?string
+     public function getTypeGraphique(): ?string
     {
-        return $this->type_graphique;
+        return $this->typeGraphique;
     }
 
-    public function setType_graphique(string $type_graphique): static
+    public function setTypeGraphique(string $typeGraphique): static
     {
-        $this->libelle = $type_graphique;
+        $this->libelle = $typeGraphique;
 
         return $this;
     }
 
-      public function getCouleur_graphique(): ?string
+      public function getCouleurGraphique(): ?string
     {
-        return $this->couleur_graphique;
+        return $this->couleurGraphique;
     }
 
-    public function setCouleur_graphique(string $couleur_graphique): static
+    public function setCouleurGraphique(string $couleurGraphique): static
     {
-        $this->libelle = $couleur_graphique;
+        $this->libelle = $couleurGraphique;
 
         return $this;
     }
@@ -192,6 +206,63 @@ class DomaineEconomique
             // set the owning side to null (unless already changed)
             if ($indicateur->getDomaineEconomique() === $this) {
                 $indicateur->setDomaineEconomique(null);
+            }
+        }
+
+        return $this;
+    }
+
+    /**
+     * @return Collection<int, User>
+     */
+    public function getUsers(): Collection
+    {
+        return $this->users;
+    }
+
+    public function addUser(User $user): static
+    {
+        if (!$this->users->contains($user)) {
+            $this->users->add($user);
+            $user->addDomaine($this);
+        }
+
+        return $this;
+    }
+
+    public function removeUser(User $user): static
+    {
+        if ($this->users->removeElement($user)) {
+            $user->removeDomaine($this);
+        }
+
+        return $this;
+    }
+
+    /**
+     * @return Collection<int, ImportLog>
+     */
+    public function getImportLogs(): Collection
+    {
+        return $this->importLogs;
+    }
+
+    public function addImportLog(ImportLog $importLog): static
+    {
+        if (!$this->importLogs->contains($importLog)) {
+            $this->importLogs->add($importLog);
+            $importLog->setDomaine($this);
+        }
+
+        return $this;
+    }
+
+    public function removeImportLog(ImportLog $importLog): static
+    {
+        if ($this->importLogs->removeElement($importLog)) {
+            // set the owning side to null (unless already changed)
+            if ($importLog->getDomaine() === $this) {
+                $importLog->setDomaine(null);
             }
         }
 
