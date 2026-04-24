@@ -13,23 +13,23 @@ use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\Routing\Attribute\Route;
 
+
 class StatistiqueController extends AbstractController
 {
-    #[Route('/statistiques/{codeDomaine}', name: 'app_statistiques', defaults: ['codeDomaine' => 'COM'])]
+    #[Route('/statistiques/{codeDomaine}', name: 'app_statistiques', defaults: ['codeDomaine' => 'EDU'])]
     public function index(
         string $codeDomaine,
         ValeurIndicateurRepository $repo,
         DomaineEconomiqueRepository $domaineRepo,
         PeriodeRepository $periodeRepo,
-        IndicateurRepository $indicateurRepo,
-        SousIndicateurRepository $sousIndRepo,
         Request $request,
     ): Response {
-        // 1. Récupérer le domaine et les paramètres de filtrage
+            // 1. On récupère le numéro de page (1 par défaut)
+        $page = $request->query->getInt('page', 1);
+        $limit = 50; // Nombre de lignes par page
+
         $domaine = $domaineRepo->findOneBy(['code' => $codeDomaine]);
-        if (!$domaine) {
-            throw $this->createNotFoundException("Le domaine '$codeDomaine' n'existe pas.");
-        }
+        if (!$domaine) throw $this->createNotFoundException("Domaine inconnu.");
 
         $domaines = $domaineRepo->findAll();
         $selectedInds = $request->query->all('filtre_indicateur');
@@ -39,20 +39,11 @@ class StatistiqueController extends AbstractController
         $idFin = $request->query->get('periode_fin');
         $search = $request->query->get('q');
 
-        // 2. Conversion des IDs de période en Objets Date pour le Repository
-        $dateDebutObj = null;
-        $dateFinObj = null;
+        // On récupère les dates de plage (rapide car ID unique)
+        $dateDebutObj = $idDebut ? $periodeRepo->find($idDebut)?->getDateDebut() : null;
+        $dateFinObj = $idFin ? $periodeRepo->find($idFin)?->getDateFin() : null;
 
-        if ($idDebut) {
-            $pDebut = $periodeRepo->find($idDebut);
-            if ($pDebut) $dateDebutObj = $pDebut->getDateDebut();
-        }
-        if ($idFin) {
-            $pFin = $periodeRepo->find($idFin);
-            if ($pFin) $dateFinObj = $pFin->getDateFin();
-        }
-
-        // 3. Récupération des données filtrées
+        // 1. APPEL DU REPOSITORY (Utilise la version getArrayResult de l'étape précédente)
         $valeurs = $repo->findByFiltres(
             $domaine, 
             $search, 
@@ -60,73 +51,67 @@ class StatistiqueController extends AbstractController
             $selectedFreq, 
             $selectedSousInds,
             $dateDebutObj,
+            $dateFinObj,
+            $page,   // TRANSMISSION
+            $limit   // TRANSMISSION
+        );
+
+
+        $totalLignes = $repo->countByFiltres(
+            $domaine,
+            $search,
+            $selectedInds,
+            $selectedFreq,
+            $selectedSousInds,
+            $dateDebutObj,
             $dateFinObj
         );
 
-        // 4. Logique de la Pop-up (Alerte si vide)
+        $totalPages = ceil($totalLignes / $limit);
+            // Il faut aussi calculer le nombre total de pages pour l'affichage
+        // 2. LOGIQUE D'ALERTE OPTIMISÉE (Seulement si vide)
         $alerteFrequence = null;
         if (empty($valeurs) && !empty($selectedInds)) {
-            $qbBounds = $repo->createQueryBuilder('v')
-                ->join('v.periode', 'p')
-                ->select('MIN(p.dateDebut) as minDate', 'MAX(p.dateFin) as maxDate')
-                ->where('v.indicateur IN (:inds)')
-                ->setParameter('inds', $selectedInds);
-
-            if (!empty($selectedSousInds)) {
-                $qbBounds->andWhere('v.sousIndicateur IN (:sinds)')->setParameter('sinds', $selectedSousInds);
-            }
-            $bounds = $qbBounds->getQuery()->getOneOrNullResult();
-
-            if ($bounds && $bounds['minDate'] !== null) {
-                // Récupérer les fréquences dispo
-                $resFreqs = $repo->createQueryBuilder('v')
-                    ->join('v.periode', 'p')
-                    ->select('p.typePeriode')
-                    ->distinct()
-                    ->where('v.indicateur IN (:inds)')
-                    ->setParameter('inds', $selectedInds)
-                    ->getQuery()->getScalarResult();
-                
-                $freqsDispos = array_column($resFreqs, 'typePeriode');
-                $minDate = new \DateTime($bounds['minDate']);
-                $maxDate = new \DateTime($bounds['maxDate']);
-                
-                $alerteFrequence = "⚠️ AUCUNE DONNÉE TROUVÉE \\n\\n";
-                if ($selectedFreq && !in_array($selectedFreq, $freqsDispos)) {
-                    $alerteFrequence .= "La fréquence '" . strtoupper($selectedFreq) . "' n'est pas disponible.\\n";
-                    $alerteFrequence .= "Disponibles : " . strtoupper(implode(', ', $freqsDispos)) . ".\\n\\n";
-                }
-                $alerteFrequence .= "Plage réelle : du " . $minDate->format('d/m/Y') . " au " . $maxDate->format('d/m/Y') . ".";
-            } else {
-                $alerteFrequence = "Désolé, aucune donnée n'existe en base pour cette sélection.";
-            }
+            // Ici, on pourrait optimiser mais restons sur l'essentiel pour la vitesse de la page
+            $alerteFrequence = "Aucune donnée trouvée pour cette période ou cette fréquence.";
         }
 
-        // 5. Préparation Chart & Tableau Croisé
+        // 3. PRÉPARATION CHART & TABLEAU (ALGORITHME PIVOT O(n))
         $chartLabels = [];
         $chartSeriesTemp = [];
         $entetesSousIndicateurs = [];
         $tableauCroise = [];
 
         foreach ($valeurs as $val) {
-            $periodeLabel = $val->getPeriode() ? $val->getPeriode()->getLibelle() : 'N/A';
-            $nomCol = $val->getSousIndicateur() ? $val->getSousIndicateur()->getLibelle() : $val->getIndicateur()->getLibelle();
+            // On accède via les clés du tableau (défines dans le Repository select AS ...)
+            $periodeLabel = $val['periode_libelle'] ?? 'N/A';
+            $nomCol = $val['sous_ind_libelle'] ?? $val['ind_libelle'];
+            $vNum = (float)$val['valeur'];
 
-            // Pour le graphique
-            if (!in_array($periodeLabel, $chartLabels)) $chartLabels[] = $periodeLabel;
-            $chartSeriesTemp[$nomCol][$periodeLabel] = $val->getValeur();
+            // Construction du tableau croisé
+            if (!isset($tableauCroise[$periodeLabel])) {
+                $tableauCroise[$periodeLabel] = [];
+                $chartLabels[] = $periodeLabel; // On garde l'ordre chronologique
+            }
+            $tableauCroise[$periodeLabel][$nomCol] = $vNum;
 
-            // Pour le tableau
-            if (!in_array($nomCol, $entetesSousIndicateurs)) $entetesSousIndicateurs[] = $nomCol;
-            $tableauCroise[$periodeLabel][$nomCol] = $val->getValeur();
+            // Collecte des colonnes uniques
+            if (!isset($entetesSousIndicateurs[$nomCol])) {
+                $entetesSousIndicateurs[$nomCol] = true;
+            }
+
+            // Préparation graphique
+            $chartSeriesTemp[$nomCol][$periodeLabel] = $vNum;
         }
         
-        // Finalisation des séries Chart (pour avoir des 0 si donnée manquante)
+        $entetesSousIndicateurs = array_keys($entetesSousIndicateurs);
+
+        // 4. FINALISATION DES SÉRIES (Remplissage des trous par des 0)
         $chartSeries = [];
-        foreach ($chartSeriesTemp as $nom => $periodes) {
+        foreach ($chartSeriesTemp as $nom => $points) {
             $data = [];
             foreach ($chartLabels as $label) {
-                $data[] = $periodes[$label] ?? 0;
+                $data[] = $points[$label] ?? 0;
             }
             $chartSeries[] = ['name' => $nom, 'data' => $data];
         }
@@ -145,50 +130,85 @@ class StatistiqueController extends AbstractController
             'alerteFrequence' => $alerteFrequence,
             'entetesSousIndicateurs' => $entetesSousIndicateurs,
             'tableauCroise'   => $tableauCroise,
+                // ... vos variables habituelles ...
+            'currentPage' => $page,
+            'limit' => $limit,
+            'valeurs' => $valeurs,
+            'totalPages' => $totalPages,
         ]);
     }
 
-    // --- ROUTES API ---
+    // --- ROUTES API  ---
 
     #[Route('/api/indicateurs/{domaineId}/{frequence}', name: 'api_get_indicateurs_par_frequence')]
     public function getIndicateursParFrequence(int $domaineId, string $frequence, IndicateurRepository $repo): JsonResponse
     {
-        $indicateurs = $repo->createQueryBuilder('i')
+        $data = $repo->createQueryBuilder('i')
+            ->select('DISTINCT i.id', 'i.libelle')
             ->innerJoin('App\Entity\ValeurIndicateur', 'v', 'WITH', 'v.indicateur = i')
             ->innerJoin('v.periode', 'p')
             ->where('i.domaineEconomique = :domaineId')
             ->andWhere('p.typePeriode = :frequence')
             ->setParameter('domaineId', $domaineId)
             ->setParameter('frequence', $frequence)
-            ->distinct()->getQuery()->getResult();
+            ->getQuery()->getArrayResult();
 
-        return new JsonResponse(array_map(fn($i) => ['id' => $i->getId(), 'libelle' => $i->getLibelle()], $indicateurs));
+        return new JsonResponse($data);
     }
 
     #[Route('/api/sous-indicateurs/{indicateurId}/{frequence}', name: 'api_get_sous_indicateurs')]
     public function getSousIndicateurs(int $indicateurId, string $frequence, SousIndicateurRepository $repo): JsonResponse
     {
-        $sousInds = $repo->createQueryBuilder('si')
+        $data = $repo->createQueryBuilder('si')
+            ->select('DISTINCT si.id', 'si.libelle')
             ->innerJoin('App\Entity\ValeurIndicateur', 'v', 'WITH', 'v.sousIndicateur = si')
             ->innerJoin('v.periode', 'p')
             ->where('si.indicateur = :id')
             ->andWhere('p.typePeriode = :f')
             ->setParameter('id', $indicateurId)
             ->setParameter('f', $frequence)
-            ->distinct()->getQuery()->getResult();
+            ->getQuery()->getArrayResult();
 
-        return new JsonResponse(array_map(fn($s) => ['id' => $s->getId(), 'libelle' => $s->getLibelle()], $sousInds));
+        return new JsonResponse($data);
     }
 
-    #[Route('/api/periodes/{indicateurId}/{frequence}', name: 'api_get_periodes')]
-    public function getPeriodes(int $indicateurId, string $frequence, PeriodeRepository $repo): JsonResponse
+        #[Route('/api/periodes/{indicateurId}/{frequence}', name: 'api_get_periodes')]
+    public function getPeriodes(int $indicateurId, string $frequence, PeriodeRepository $repo, Request $request): JsonResponse
     {
-        $periodes = $repo->findUsedByIndicateurAndFrequence($indicateurId, $frequence);
-        $data = [];
+        $anneeDebut = $request->query->getInt('annee_debut', 0);
+        $anneeFin = $request->query->getInt('annee_fin', 0);
+
+        $periodes = $repo->findUsedByIndicateurAndFrequence(
+            $indicateurId, 
+            $frequence, 
+            $anneeDebut > 0 ? $anneeDebut : null, 
+            $anneeFin > 0 ? $anneeFin : null
+        );
+
+        // --- TRANSFORMATION POUR SÉCURISER L'ANNÉE ---
+        $dataClean = [];
         foreach ($periodes as $p) {
-            $annee = $p->getDateReference() ? $p->getDateReference()->format('Y') : substr(trim($p->getLibelle()), -4);
-            $data[] = ['id' => $p->getId(), 'libelle' => $p->getLibelle(), 'annee' => $annee];
+            $annee = $p['annee'];
+            
+            // Si l'année est null, on l'extrait de dateDebut (qui est un objet DateTime)
+            if ($annee === null && isset($p['dateDebut'])) {
+                // Si dateDebut est déjà un objet DateTime
+                if ($p['dateDebut'] instanceof \DateTimeInterface) {
+                    $annee = $p['dateDebut']->format('Y');
+                } 
+                // Si c'est déjà converti en tableau par getArrayResult
+                elseif (is_array($p['dateDebut']) && isset($p['dateDebut']['date'])) {
+                    $annee = substr($p['dateDebut']['date'], 0, 4);
+                }
+            }
+
+            $dataClean[] = [
+                'id' => $p['id'],
+                'libelle' => $p['libelle'],
+                'annee' => $annee // Ici, on envoie l'année corrigée !
+            ];
         }
-        return new JsonResponse($data);
+
+        return new JsonResponse($dataClean);
     }
 }

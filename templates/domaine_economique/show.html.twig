@@ -1,0 +1,74 @@
+{% extends 'base.html.twig' %}
+
+{% block title %}DomaineEconomique{% endblock %}
+
+{% block body %}
+    <h1>DomaineEconomique</h1>
+
+
+    <table class=" min-w-full text-left border-collapse border-spacing-0 border-t border-l border-gray-300">        <tbody>
+            <tr>
+                <th>Id</th>
+                <td>{{ domaine_economique.id }}</td>
+            </tr>
+            <tr>
+                <th>Code</th>
+                <td>{{ domaine_economique.code }}</td>
+            </tr>
+            <tr>
+                <th>Libelle</th>
+                <td>{{ domaine_economique.libelle }}</td>
+            </tr>
+            <tr>
+                <th>Description</th>
+                <td>{{ domaine_economique.description }}</td>
+            </tr>
+            <tr>
+                <th>Actif</th>
+                <td>{{ domaine_economique.actif ? 'Yes' : 'No' }}</td>
+            </tr>
+            <tr>
+                <th>OrdreAffichage</th>
+                <td>{{ domaine_economique.ordreAffichage }}</td>
+            </tr>
+            <tr>
+                <th>DateCreation</th>
+                <td>{{ domaine_economique.dateCreation ? domaine_economique.dateCreation|date('Y-m-d H:i:s') : '' }}</td>
+            </tr>
+            <tr>
+                <th>DateMiseAJour</th>
+                <td>{{ domaine_economique.dateMiseAJour ? domaine_economique.dateMiseAJour|date('Y-m-d H:i:s') : '' }}</td>
+            </tr>
+            <tr>
+                <th>Type_graphique</th>
+                <td>{{ domaine_economique.typeGraphique }}</td>
+            </tr>
+            <tr>
+                <th>Couleur_graphique</th>
+                <td>{{ domaine_economique.couleurGraphique }}</td>
+            </tr>
+        </tbody>
+    </table>
+
+    <a href="{{ path('app_domaine_economique_index') }}">back to list</a>
+
+    <a href="{{ path('app_domaine_economique_edit', {'id': domaine_economique.id}) }}">edit</a>
+    
+     <div class="mb-8 p-4 bg-blue-50 border-l-4 border-blue-500 rounded-r-lg flex justify-between items-center">
+    <div>
+        <h4 class="text-blue-800 font-bold">Importation de données</h4>
+        <p class="text-blue-600 text-sm"> Charger les indicateurs pour un domaine particulier </p>
+    </div>
+    <a href="{{ path('admin_import_data') }}" class="bg-blue-600 text-white px-4 py-2 rounded-md hover:bg-blue-700 flex items-center gap-2 transition">
+        <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" viewBox="0 0 20 20" fill="currentColor">
+            <path fill-rule="evenodd" d="M3 17a1 1 0 011-1h12a1 1 0 110 2H4a1 1 0 01-1-1zM6.293 6.707a1 1 0 010-1.414l3-3a1 1 0 011.414 0l3 3a1 1 0 01-1.414 1.414L11 5.414V13a1 1 0 11-2 0V5.414L7.707 6.707a1 1 0 01-1.414 0z" clip-rule="evenodd" />
+        </svg>
+        Lancer l'importation
+    </a>
+</div>
+
+
+
+
+    {{ include('domaine_economique/_delete_form.html.twig') }}
+{% endblock %}

@@ -1,0 +1,60 @@
+{% extends 'base.html.twig' %}
+
+{% block title %}Historique des Importations{% endblock %}
+
+{% block body %}
+<div class="glass-card">
+    <div class="flex items-center justify-between mb-8 border-b pb-4">
+        <div>
+            <h1 class="text-3xl font-black text-gray-800">📜 Historique des Opérations</h1>
+            <p class="text-gray-500 mt-1">Traçabilité complète des importations de données.</p>
+        </div>
+        <a href="{{ path('admin_import_data') }}" class="btn-main">Nouvel Import</a>
+    </div>
+
+    <div class="overflow-x-auto bg-white rounded-xl border border-gray-200">
+        <table class="min-w-full divide-y divide-gray-200 text-sm">
+            <thead class="bg-gray-50">
+                <tr>
+                    <th class="px-6 py-4 text-left font-bold text-gray-600 uppercase">Date</th>
+                    <th class="px-6 py-4 text-left font-bold text-gray-600 uppercase">Auteur</th>
+                    <th class="px-6 py-4 text-left font-bold text-gray-600 uppercase">Domaine</th>
+                    <th class="px-6 py-4 text-left font-bold text-gray-600 uppercase">Statut</th>
+                    <th class="px-6 py-4 text-left font-bold text-gray-600 uppercase">Détails</th>
+                </tr>
+            </thead>
+            <tbody class="divide-y divide-gray-100">
+                {% for log in history %}
+                    <tr class="hover:bg-gray-50 transition-colors">
+                        <td class="px-6 py-4 text-gray-700 whitespace-nowrap">
+                            {{ log.dateOperation|date('d/m/Y H:i') }}
+                        </td>
+                        <td class="px-6 py-4 font-medium text-gray-900">
+                            {{ log.auteur.email }}
+                        </td>
+                        <td class="px-6 py-4 text-blue-700 font-medium">
+                            {{ log.domaine.libelle }}
+                        </td>
+                        <td class="px-6 py-4">
+                            {% if log.type == 'Succès' %}
+                                <span class="px-3 py-1 bg-green-100 text-green-700 rounded-full font-bold text-xs">SUCCÈS</span>
+                            {% else %}
+                                <span class="px-3 py-1 bg-yellow-100 text-yellow-700 rounded-full font-bold text-xs">PARTIEL / ALERTE</span>
+                            {% endif %}
+                        </td>
+                        <td class="px-6 py-4 text-gray-500 text-xs">
+                            {{ log.message }}
+                        </td>
+                    </tr>
+                {% else %}
+                    <tr>
+                        <td colspan="5" class="px-6 py-12 text-center text-gray-400 font-medium">
+                            Aucune importation n'a été effectuée pour le moment.
+                        </td>
+                    </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}

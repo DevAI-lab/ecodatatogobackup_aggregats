@@ -1,0 +1,111 @@
+{% extends 'base.html.twig' %}
+
+{% block title %}Connexion {% endblock %}
+
+{% block body %}
+<div class="min-h-screen bg-gray-50 flex flex-col justify-center py-12 sm:px-6 lg:px-8">
+    <div class="sm:mx-auto sm:w-full sm:max-w-md text-center">
+        {# Logo ou Nom du projet #}
+        <h2 class="text-4xl font-black text-gray-900 tracking-tighter">
+            ECO<span class="text-blue-600">PULSE</span>
+        </h2>
+        <p class="mt-2 text-sm text-gray-600 font-medium italic">
+            Plateforme d'importation et d'analyse économique
+        </p>
+    </div>
+
+    <div class="mt-8 sm:mx-auto sm:w-full sm:max-w-md">
+        <div class="bg-white py-10 px-6 shadow-xl border border-gray-100 sm:rounded-2xl sm:px-10">
+            
+            <form method="post" class="space-y-6">
+                
+                {# Gestion des erreurs de sécurité #}
+                {% if error %}
+                    <div class="bg-red-50 border-l-4 border-red-500 p-4 mb-4">
+                        <div class="flex">
+                            <div class="flex-shrink-0">
+                                <svg class="h-5 w-5 text-red-400" viewBox="0 0 20 20" fill="currentColor">
+                                    <path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zM8.707 7.293a1 1 0 00-1.414 1.414L8.586 10l-1.293 1.293a1 1 0 101.414 1.414L10 11.414l1.293 1.293a1 1 0 001.414-1.414L11.414 10l1.293-1.293a1 1 0 00-1.414-1.414L10 8.586 8.707 7.293z" clip-rule="evenodd" />
+                                </svg>
+                            </div>
+                            <div class="ml-3">
+                                <p class="text-sm text-red-700 font-bold">
+                                    {{ error.messageKey|trans(error.messageData, 'security') }}
+                                </p>
+                            </div>
+                        </div>
+                    </div>
+                {% endif %}
+
+                {# Message si déjà connecté #}
+                {% if app.user %}
+                    <div class="rounded-md bg-blue-50 p-4 text-center">
+                        <p class="text-sm font-medium text-blue-800">
+                            Connecté en tant que <span class="font-bold">{{ app.user.userIdentifier }}</span>
+                        </p>
+                        <a href="{{ path('app_logout') }}" class="text-sm font-black text-blue-600 hover:text-blue-500 underline uppercase tracking-widest mt-2 block">
+                            Se déconnecter
+                        </a>
+                    </div>
+                {% else %}
+                    
+                    {# Champ Email #}
+                    <div>
+                        <label for="inputEmail" class="block text-sm font-black text-gray-700 uppercase tracking-wide">
+                            Email professionnel
+                        </label>
+                        <div class="mt-1 relative">
+                            <input type="email" value="{{ last_username }}" name="email" id="inputEmail" 
+                                   class="appearance-none block w-full px-4 py-3 border border-gray-300 rounded-lg shadow-sm placeholder-gray-400 focus:outline-none focus:ring-blue-500 focus:border-blue-500 sm:text-sm" 
+                                   placeholder="nom@entreprise.com" autocomplete="email" required autofocus>
+                        </div>
+                    </div>
+
+                    {# Champ Mot de passe #}
+                    <div>
+                        <label for="inputPassword" class="block text-sm font-black text-gray-700 uppercase tracking-wide">
+                            Mot de passe
+                        </label>
+                        <div class="mt-1 relative">
+                            <input type="password" name="password" id="inputPassword" 
+                                   class="appearance-none block w-full px-4 py-3 border border-gray-300 rounded-lg shadow-sm placeholder-gray-400 focus:outline-none focus:ring-blue-500 focus:border-blue-500 sm:text-sm" 
+                                   placeholder="••••••••" autocomplete="current-password" required>
+                        </div>
+                    </div>
+
+                    {# Jeton de sécurité CSRF #}
+                    <input type="hidden" name="_csrf_token" value="{{ csrf_token('authenticate') }}">
+
+                    {# Remember Me #}
+                    <div class="flex items-center justify-between">
+                        <div class="flex items-center">
+                            <input id="_remember_me" name="_remember_me" type="checkbox" 
+                                   class="h-4 w-4 text-blue-600 focus:ring-blue-500 border-gray-300 rounded cursor-pointer">
+                            <label for="_remember_me" class="ml-2 block text-sm text-gray-900 cursor-pointer">
+                                Se souvenir de moi
+                            </label>
+                        </div>
+                        <div class="text-sm">
+                            <a href="#" class="font-medium text-blue-600 hover:text-blue-500">
+                                Mot de passe oublié ?
+                            </a>
+                        </div>
+                    </div>
+
+                    {# Bouton de validation #}
+                    <div>
+                        <button type="submit" 
+                                class="w-full flex justify-center py-3 px-4 border border-transparent rounded-lg shadow-md text-sm font-black text-white bg-blue-600 hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500 transition-all uppercase tracking-widest">
+                            Accéder au Dashboard
+                        </button>
+                    </div>
+                {% endif %}
+            </form>
+
+        </div>
+        <p class="mt-8 text-center text-xs text-gray-400">
+            &copy; {{ "now"|date("Y") }} Mémo World - Système de Traçabilité Économique Sécurisé.
+        </p>
+    </div>
+</div>
+{% endblock %}

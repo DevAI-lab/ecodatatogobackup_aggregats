@@ -40,14 +40,7 @@ class Periode
     #[ORM\Column(nullable: true)]
     private ?string $libelle = null;
 
-
-    /*#[ORM\Column(type: Types::DATE_MUTABLE, nullable: true)]
-    private ?\DateTime $dateDebut = null;
-
-    #[ORM\Column(type: Types::DATE_MUTABLE, nullable: true)]
-    private ?\DateTime $dateFin = null;*/
-
-    /**
+   /**
      * @var Collection<int, ValeurIndicateur>
      */
     #[ORM\OneToMany(targetEntity: ValeurIndicateur::class, mappedBy: 'periode')]
@@ -131,30 +124,7 @@ class Periode
 
         return $this;
     }
-/*
-    public function getDateDebut(): ?\DateTime
-    {
-        return $this->dateDebut;
-    }
 
-    public function setDateDebut(?\DateTime $dateDebut): static
-    {
-        $this->dateDebut = $dateDebut;
-
-        return $this;
-    }
-
-    public function getDateFin(): ?\DateTime
-    {
-        return $this->dateFin;
-    }
-
-    public function setDateFin(?\DateTime $dateFin): static
-    {
-        $this->dateFin = $dateFin;
-
-        return $this;
-    }*/
 
     /**
      * @return Collection<int, ValeurIndicateur>

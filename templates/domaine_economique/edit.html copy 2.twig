@@ -1,0 +1,43 @@
+{% extends 'base.html.twig' %}
+
+{% block body %}
+<div class="min-h-[80vh] flex items-center justify-center px-4">
+    <div class="w-full max-w-md bg-white p-8 rounded-3xl shadow-xl border border-gray-100">
+        
+        {# En-tête du formulaire #}
+        <div class="text-center mb-8">
+            <h1 class="text-2xl font-black text-gray-800 tracking-tight uppercase">
+                {{ app.request.attributes.get('_route') == 'app_domaine_economique_new' ? 'Nouveau Domaine' : 'Modifier le Domaine' }}
+            </h1>
+            <p class="text-sm text-gray-500">Configurez les paramètres visuels du domaine.</p>
+        </div>
+
+        {{ form_start(form) }}
+            <div class="space-y-6">
+                {# Champ Libellé #}
+                <div>
+                    {{ form_label(form.libelle, 'Nom du domaine', {'label_attr': {'class': 'block text-xs font-bold uppercase text-gray-400 mb-2'}}) }}
+                    {{ form_widget(form.libelle, {'attr': {'class': 'w-full px-4 py-3 rounded-xl border-gray-200 focus:ring-blue-500 focus:border-blue-500 bg-gray-50'}}) }}
+                </div>
+
+                {# Champ couleurGraphique #}
+                <div>
+                    {{ form_label(form.couleurGraphique, 'Couleur du thème', {'label_attr': {'class': 'block text-xs font-bold uppercase text-gray-400 mb-2'}}) }}
+                    {{ form_widget(form.couleurGraphique, {'attr': {'class': 'w-full h-12 p-1 rounded-xl border-gray-200 cursor-pointer'}}) }}
+                </div>
+
+                {# Boutons d'action #}
+                <div class="pt-4 flex flex-col gap-3">
+                    <button type="submit" class="w-full bg-blue-600 hover:bg-blue-700 text-white font-bold py-3 rounded-xl transition-all shadow-lg shadow-blue-200">
+                        ENREGISTRER
+                    </button>
+                    <a href="{{ path('app_domaine_economique_index') }}" class="text-center text-sm font-medium text-gray-400 hover:text-gray-600">
+                        Annuler et retourner à la liste
+                    </a>
+                </div>
+            </div>
+        {{ form_end(form) }}
+
+    </div>
+</div>
+{% endblock %}

@@ -1,0 +1,87 @@
+{% extends 'base.html.twig' %}
+
+{% block title %}Gestion des Comptes - Mémo World{% endblock %}
+
+{% block body %}
+<div class="container mx-auto px-4 py-8 max-w-7xl">
+    
+    {# --- EN-TÊTE --- #}
+    <div class="flex justify-between items-center mb-8">
+        <div>
+            <h1 class="text-3xl font-black text-gray-800 tracking-tighter">GESTION DES COMPTES</h1>
+            <p class="text-gray-500 italic">Administration des accès et habilitations Mémo World.</p>
+        </div>
+        <a href="{{ path('app_admin_user_new') }}" 
+           class="bg-blue-600 hover:bg-blue-700 text-white font-bold py-2 px-6 rounded-lg shadow-md transition-colors flex items-center gap-2">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"></path></svg>
+            Nouvel Utilisateur
+        </a>
+    </div>
+
+    {# --- TABLEAU DES UTILISATEURS --- #}
+    <div class="bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden">
+        <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse">
+                <thead>
+                    <tr class="bg-gray-50 border-b border-gray-100">
+                        <th class="p-4 text-xs font-black uppercase text-gray-500">Utilisateur</th>
+                        <th class="p-4 text-xs font-black uppercase text-gray-500">Rôle Principal</th>
+                        <th class="p-4 text-xs font-black uppercase text-gray-500">Périmètre (Domaines)</th>
+                        <th class="p-4 text-xs font-black uppercase text-gray-500">Statut</th>
+                        <th class="p-4 text-xs font-black uppercase text-gray-500 text-right">Actions</th>
+                    </tr>
+                </thead>
+                <tbody class="divide-y divide-gray-100">
+                    {% for user in users %}
+                    <tr class="hover:bg-gray-50 transition-colors">
+                        <td class="p-4">
+                            <div class="font-bold text-gray-800">{{ user.prenom }} {{ user.nom|upper }}</div>
+                            <div class="text-xs text-gray-500">{{ user.email }}</div>
+                        </td>
+                        <td class="p-4">
+                            {# Affichage dynamique des badges selon le rôle #}
+                            {% if 'ROLE_ADMIN' in user.roles %}
+                                <span class="px-2 py-1 bg-red-100 text-red-700 text-xs font-bold rounded">Administrateur</span>
+                            {% elseif 'ROLE_MANAGER' in user.roles %}
+                                <span class="px-2 py-1 bg-purple-100 text-purple-700 text-xs font-bold rounded">Gestionnaire</span>
+                            {% elseif 'ROLE_ECONOMIST' in user.roles %}
+                                <span class="px-2 py-1 bg-green-100 text-green-700 text-xs font-bold rounded">Économiste</span>
+                            {% else %}
+                                <span class="px-2 py-1 bg-gray-100 text-gray-700 text-xs font-bold rounded">Consultant</span>
+                            {% endif %}
+                        </td>
+                        <td class="p-4 text-sm text-gray-600">
+                            {% if 'ROLE_MANAGER' in user.roles or 'ROLE_ADMIN' in user.roles %}
+                                <span class="italic">Accès Global</span>
+                            {% else %}
+                                {% for domaine in user.domaines %}
+                                    <span class="inline-block bg-blue-50 text-blue-600 text-xs px-2 py-1 rounded border border-blue-100 mr-1 mb-1">
+                                        {{ domaine.libelle }}
+                                    </span>
+                                {% else %}
+                                    <span class="text-gray-400 italic">Aucun domaine affecté</span>
+                                {% endfor %}
+                            {% endif %}
+                        </td>
+                        <td class="p-4">
+                            {% if user.isActive %}
+                                <span class="flex items-center gap-1 text-xs font-bold text-green-600"><div class="w-2 h-2 bg-green-500 rounded-full"></div> Actif</span>
+                            {% else %}
+                                <span class="flex items-center gap-1 text-xs font-bold text-red-600"><div class="w-2 h-2 bg-red-500 rounded-full"></div> Inactif</span>
+                            {% endif %}
+                        </td>
+                        <td class="p-4 text-right">
+                            <a href="{{ path('app_admin_user_edit', {'id': user.id}) }}" class="text-blue-600 hover:text-blue-800 font-bold text-sm">Modifier</a>
+                        </td>
+                    </tr>
+                    {% else %}
+                    <tr>
+                        <td colspan="5" class="p-8 text-center text-gray-500 italic">Aucun utilisateur enregistré.</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+{% endblock %}

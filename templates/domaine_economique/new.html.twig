@@ -1,0 +1,11 @@
+{% extends 'base.html.twig' %}
+
+{% block title %} Nouveau Domaine Economique{% endblock %}
+
+{% block body %}
+    <h1>Créez un nouveau Domaine Economique</h1>
+
+    {{ include('domaine_economique/_form.html.twig') }}
+
+    <a href="{{ path('app_domaine_economique_index') }}">Retourner à la liste des domaines </a>
+{% endblock %}

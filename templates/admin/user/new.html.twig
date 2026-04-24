@@ -1,0 +1,102 @@
+{% extends 'base.html.twig' %}
+
+{% block title %}Nouvel Utilisateur{% endblock %}
+
+{% block body %}
+<div class="container mx-auto px-4 py-8 max-w-4xl">
+    
+    <div class="mb-8">
+        <a href="{{ path('app_admin_user_index') }}" class="text-blue-600 hover:text-blue-800 text-sm font-bold flex items-center gap-1 mb-2">
+            &larr; Retour à la liste
+        </a>
+        <h1 class="text-3xl font-black text-gray-800 tracking-tighter">
+            {{ user.id ? 'MODIFIER L\'UTILISATEUR' : 'CRÉER UN UTILISATEUR' }}
+        </h1>
+    </div>
+
+    <div class="bg-white p-8 rounded-2xl shadow-sm border border-gray-100">
+        
+        {# Démarrage du formulaire. Symfony génère automatiquement un token CSRF ici #}
+        {{ form_start(form, {'attr': {'class': 'space-y-6', 'novalidate': 'novalidate'}}) }}
+            
+            {# --- BLOC 1 : IDENTITÉ --- #}
+            <div class="border-b border-gray-100 pb-6 mb-6">
+                <h2 class="text-lg font-bold text-gray-800 mb-4">Identité & Connexion</h2>
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                    <div>
+                        {{ form_label(form.prenom, 'Prénom', {'label_attr': {'class': 'block text-sm font-bold text-gray-700 mb-1'}}) }}
+                        {{ form_widget(form.prenom, {'attr': {'class': 'w-full border-gray-300 rounded-lg shadow-sm focus:border-blue-500 focus:ring focus:ring-blue-200'}}) }}
+                        {{ form_errors(form.prenom) }}
+                    </div>
+                    <div>
+                        {{ form_label(form.nom, 'Nom de famille', {'label_attr': {'class': 'block text-sm font-bold text-gray-700 mb-1'}}) }}
+                        {{ form_widget(form.nom, {'attr': {'class': 'w-full border-gray-300 rounded-lg shadow-sm focus:border-blue-500 focus:ring focus:ring-blue-200'}}) }}
+                        {{ form_errors(form.nom) }}
+                    </div>
+                    <div class="md:col-span-2">
+                        {{ form_label(form.email, 'Adresse Email', {'label_attr': {'class': 'block text-sm font-bold text-gray-700 mb-1'}}) }}
+                        {{ form_widget(form.email, {'attr': {'class': 'w-full border-gray-300 rounded-lg shadow-sm focus:border-blue-500 focus:ring focus:ring-blue-200'}}) }}
+                        {{ form_errors(form.email) }}
+                    </div>
+                    {% if form.password is defined %}
+                    <div class="md:col-span-2">
+                        {{ form_label(form.password, 'Mot de passe provisoire', {'label_attr': {'class': 'block text-sm font-bold text-gray-700 mb-1'}}) }}
+                        {{ form_widget(form.password, {'attr': {'class': 'w-full border-gray-300 rounded-lg shadow-sm focus:border-blue-500 focus:ring focus:ring-blue-200'}}) }}
+                        <p class="text-xs text-gray-500 mt-1">Sera haché cryptographiquement lors de l'enregistrement.</p>
+                    </div>
+                    {% endif %}
+                </div>
+            </div>
+
+            {# --- BLOC 2 : HABILITATIONS --- #}
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-8">
+                
+                {# ROLES #}
+                <div class="bg-gray-50 p-4 rounded-xl border border-gray-200">
+                    <h2 class="text-sm font-black uppercase text-gray-700 mb-4">1. Niveau d'accès (Rôle)</h2>
+                    <div class="space-y-2">
+                        {% for child in form.roles %}
+                            <label class="flex items-center gap-3 p-2 hover:bg-gray-100 rounded cursor-pointer">
+                                {{ form_widget(child, {'attr': {'class': 'w-4 h-4 text-blue-600 border-gray-300 rounded focus:ring-blue-500'}}) }}
+                                <span class="text-sm font-medium text-gray-800">{{ child.vars.label }}</span>
+                            </label>
+                        {% endfor %}
+                    </div>
+                </div>
+
+                {# DOMAINES AFFECTÉS #}
+                <div class="bg-blue-50 p-4 rounded-xl border border-blue-100">
+                    <h2 class="text-sm font-black uppercase text-blue-800 mb-4">2. Périmètre Économique</h2>
+                    <p class="text-xs text-blue-600 mb-3 italic">Cochez les domaines autorisés pour cet utilisateur (obligatoire pour le rôle Économiste).</p>
+                    <div class="space-y-2 max-h-60 overflow-y-auto pr-2">
+                        {% for child in form.domaines %}
+                            <label class="flex items-center gap-3 p-2 bg-white rounded border border-blue-50 hover:border-blue-200 cursor-pointer shadow-sm">
+                                {{ form_widget(child, {'attr': {'class': 'w-4 h-4 text-blue-600 border-gray-300 rounded focus:ring-blue-500'}}) }}
+                                <span class="text-sm font-medium text-gray-800">{{ child.vars.label }}</span>
+                            </label>
+                        {% endfor %}
+                    </div>
+                </div>
+            </div>
+
+            {# --- ACTION --- #}
+            <div class="mt-8 pt-6 border-t border-gray-100 flex justify-end">
+                    {# index_creation_users.html.twig #}
+                {% if user.id %} {# On ne l'affiche que si l'utilisateur existe déjà (Modification) #}
+                <div class="mt-6 p-4 bg-gray-50 rounded-lg border border-gray-200">
+                    <label class="flex items-center gap-3 cursor-pointer">
+                        {{ form_widget(form.isActive, {'attr': {'class': 'w-5 h-5 text-blue-600 border-gray-300 rounded focus:ring-blue-500'}}) }}
+                        <span class="text-sm font-bold text-gray-700">Compte Actif (Accès autorisé à la plateforme)</span>
+                    </label>
+                </div>
+                {% endif %}
+
+                <button type="submit" class="bg-blue-600 hover:bg-blue-700 text-white font-bold py-3 px-8 rounded-lg shadow-md transition-colors">
+                    {{ user.id ? 'Enregistrer les modifications' : 'Créer le compte' }}
+                </button>
+            </div>
+
+        {{ form_end(form) }}
+    </div>
+</div>
+{% endblock %}

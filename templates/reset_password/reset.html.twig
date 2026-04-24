@@ -1,0 +1,51 @@
+{% extends 'base.html.twig' %}
+
+{% block title %}Réinitialiser votre mot de passe{% endblock %}
+
+{% block body %}
+<div class="min-h-screen flex items-center justify-center bg-gray-50 py-12 px-4 sm:px-6 lg:px-8">
+    <div class="max-w-md w-full space-y-8 bg-white p-10 rounded-2xl shadow-xl border border-gray-100">
+        <div>
+            <h2 class="mt-6 text-center text-3xl font-black text-gray-900 uppercase tracking-tighter">
+                Nouveau mot de passe
+            </h2>
+            <p class="mt-2 text-center text-sm text-gray-600">
+                Veuillez choisir un mot de passe sécurisé pour votre compte **Mémo World**.
+            </p>
+        </div>
+
+        {{ form_start(resetForm, {'attr': {'class': 'mt-8 space-y-6'}}) }}
+            <div class="rounded-md shadow-sm -space-y-px">
+                <div class="mb-4">
+                    <label class="block text-xs font-bold text-gray-500 uppercase mb-1">Nouveau mot de passe</label>
+                    {{ form_widget(resetForm.plainPassword.first, {
+                        'attr': {
+                            'class': 'appearance-none rounded-lg relative block w-full px-3 py-3 border border-gray-300 placeholder-gray-500 text-gray-900 focus:outline-none focus:ring-blue-500 focus:border-blue-500 focus:z-10 sm:text-sm',
+                            'placeholder': '••••••••'
+                        }
+                    }) }}
+                </div>
+                <div>
+                    <label class="block text-xs font-bold text-gray-500 uppercase mb-1">Confirmez le mot de passe</label>
+                    {{ form_widget(resetForm.plainPassword.second, {
+                        'attr': {
+                            'class': 'appearance-none rounded-lg relative block w-full px-3 py-3 border border-gray-300 placeholder-gray-500 text-gray-900 focus:outline-none focus:ring-blue-500 focus:border-blue-500 focus:z-10 sm:text-sm',
+                            'placeholder': '••••••••'
+                        }
+                    }) }}
+                </div>
+            </div>
+
+            <div class="flex flex-col gap-3">
+                <button type="submit" class="group relative w-full flex justify-center py-3 px-4 border border-transparent text-sm font-bold rounded-lg text-white bg-blue-600 hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500 transition-all uppercase">
+                    Valider et Activer mon compte
+                </button>
+                
+                <div class="text-center">
+                    {{ form_errors(resetForm.plainPassword.first) }}
+                </div>
+            </div>
+        {{ form_end(resetForm) }}
+    </div>
+</div>
+{% endblock %}

@@ -2,6 +2,14 @@
 {% extends 'base.html.twig' %}
 
 {% block body %}
+
+    {% if alerteFrequence %}
+        <script>
+            document.addEventListener('DOMContentLoaded', () => {
+                alert("{{ alerteFrequence|raw }}");
+            });
+        </script>
+    {% endif %}
     <div class="flex flex-col md:flex-row min-h-screen bg-gray-50">
 
         {# --- COLONNE GAUCHE : MENU DES SECTEURS --- #}
@@ -80,7 +88,8 @@
                 </div>
 
                 {# 4. PLAGE DE PÉRIODES ET VALIDATION #}
-                <div class="grid grid-cols-1 md:grid-cols-3 gap-4 pt-4 border-t border-gray-100 items-end">
+                {# CORRECTION: Ajout de l'ID section-filtre-periodes ici #}
+                <div id="section-filtre-periodes" class="grid grid-cols-1 md:grid-cols-3 gap-4 pt-4 border-t border-gray-100 items-end hidden">
                     <div>
                         <label class="block text-xs font-bold text-gray-400 uppercase mb-2 ml-1">De la période</label>
                         <select id="periode_debut" name="periode_debut" class="w-full rounded-xl border-gray-200 text-sm focus:ring-blue-500 shadow-sm">
@@ -93,9 +102,10 @@
                             <option value="">Fin...</option>
                         </select>
                     </div>
-                    <button type="submit" class="w-full bg-blue-700 hover:bg-blue-800 text-white font-bold py-3 px-6 rounded-xl transition-all shadow-lg hover:shadow-blue-200 flex items-center justify-center gap-2">
-                        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
-                        Afficher les données
+                    <button type="submit" id="btn-submit" class="w-full bg-blue-700 hover:bg-blue-800 text-white font-bold py-3 px-6 rounded-xl transition-all shadow-lg hover:shadow-blue-200 flex items-center justify-center gap-2">
+                        <svg id="btn-icon" class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
+                        <span id="btn-text">Afficher les données</span>
+                        <div id="btn-spinner" class="hidden animate-spin h-5 w-5 border-2 border-white border-t-transparent rounded-full"></div>
                     </button>
                 </div>
             </form>
@@ -135,6 +145,23 @@
                                 {% endfor %}
                             </tbody>
                         </table>
+                        <div class="flex justify-between items-center mt-4 p-4 bg-gray-50 rounded-lg">
+                            <div class="pagination">
+                                {% if currentPage > 1 %}
+                                    <a href="{{ path('app_statistiques', app.request.query.all|merge({'page': currentPage - 1})) }}">
+                                        Précédent
+                                    </a>
+                                {% endif %}
+
+                                <span>Page {{ currentPage }} sur {{ totalPages }}</span>
+
+                                {% if currentPage < totalPages %}
+                                    <a href="{{ path('app_statistiques', app.request.query.all|merge({'page': currentPage + 1})) }}">
+                                        Suivant
+                                    </a>
+                                {% endif %}
+                            </div>
+                        </div>
                     </div>
 
                     <div class="mt-8 bg-white p-8 rounded-2xl shadow-sm border border-gray-100">
@@ -153,192 +180,211 @@
     <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 
     <script>
-    document.addEventListener('DOMContentLoaded', () => {
-        const sectionInd = document.getElementById('section-indicateurs');
-        const listInd = document.getElementById('list-indicateurs');
-        const sectionSousInd = document.getElementById('section-sous-indicateurs');
-        const listSousInd = document.getElementById('list-sous-indicateurs');
-        const sectionAnnee = document.getElementById('section-filtre-annees');
-        const anneeDebut = document.getElementById('annee_debut');
-        const anneeFin = document.getElementById('annee_fin');
-        const selectDebut = document.getElementById('periode_debut');
-        const selectFin = document.getElementById('periode_fin');
+document.addEventListener('DOMContentLoaded', () => {
+    // --- SÉLECTEURS ---
+    const sectionInd = document.getElementById('section-indicateurs');
+    const listInd = document.getElementById('list-indicateurs');
+    const sectionSousInd = document.getElementById('section-sous-indicateurs');
+    const listSousInd = document.getElementById('list-sous-indicateurs');
+    const sectionAnnee = document.getElementById('section-filtre-annees');
+    const sectionPeriode = document.getElementById('section-filtre-periodes'); 
+    
+    const selectAnneeDebut = document.getElementById('annee_debut');
+    const selectAnneeFin = document.getElementById('annee_fin');
+    const selectPeriodeDebut = document.getElementById('periode_debut');
+    const selectPeriodeFin = document.getElementById('periode_fin');
+    const filterForm = document.getElementById('filterForm');
 
-        const savedInds = {{ queryInds|json_encode|raw }};
-        const savedSousInds = {{ querySousInds|json_encode|raw }};
+    // --- VARIABLES SAUVEGARDÉES (TWIG) ---
+    const savedInds = {{ queryInds|json_encode|raw }};
+    const savedSousInds = {{ querySousInds|json_encode|raw }};
+    const savedAnneeD = "{{ app.request.query.get('annee_debut') }}";
+    const savedAnneeF = "{{ app.request.query.get('annee_fin') }}";
+    const savedPeriodeD = "{{ app.request.query.get('periode_debut') }}";
+    const savedPeriodeF = "{{ app.request.query.get('periode_fin') }}";
+    
+    let toutesLesPeriodes = []; 
+
+    // --- GESTION DU BOUTON SUBMIT (SPINNER) ---
+    if (filterForm) {
+        filterForm.addEventListener('submit', () => {
+            document.getElementById('btn-icon')?.classList.add('hidden');
+            document.getElementById('btn-text').textContent = 'Chargement...';
+            document.getElementById('btn-spinner')?.classList.remove('hidden');
+        });
+    }
+
+    // --- FONCTION UTILITAIRE : REMPLISSAGE DÉCLARATIF DES SELECTS ---
+    // Remplace l'ancienne boucle createElement par une injection directe et rapide
+    function populateDropdown(target, items, isObject, selectedValue = "") {
+        if (!target) return;
         
-        // Variable globale pour stocker toutes les périodes de l'indicateur sélectionné
-        let toutesLesPeriodes = [];
+        const options = items.map(item => {
 
-        // --- FONCTIONS UTILITAIRES ---
-        function remplirSelect(target, items, isObject) {
-            target.innerHTML = '<option value="">Choisir...</option>';
-            items.forEach(item => {
-                const value = isObject ? item.id : item;
-                const text = isObject ? item.libelle : item;
-                target.innerHTML += `<option value="${value}">${text}</option>`;
-            });
-        }
+            // Sécurité : si l'item est null ou undefined, on l'ignore
+            if (item === null || item === undefined) return '';
 
-        function viderPlagePeriodique(message) {
-            selectDebut.innerHTML = `<option value="">${message}</option>`;
-            selectFin.innerHTML = `<option value="">${message}</option>`;
-        }
+            const value = isObject ? item.id : item;
+            const text = isObject ? (item.libelle || item.annee) : item;
+            // On vérifie si c'est la valeur sauvegardée pour ajouter 'selected'
+            const isSelected = value.toString() === selectedValue.toString() ? 'selected' : '';
+            
+            return `<option value="${value}" ${isSelected}>${text}</option>`;
+        }).join('');
+        
+        target.innerHTML = '<option value="">Choisir...</option>' + options;
+    }
 
-        function remplirPlagePeriodique(liste) {
-            remplirSelect(selectDebut, liste, true);
-            remplirSelect(selectFin, liste, true);
-        }
-
-        // --- 1. CHARGEMENT DES INDICATEURS ---
-        function loadIndicateurs(freq) {
-            if (!freq) return;
-            const url = "{{ path('api_get_indicateurs_par_frequence', {domaineId: domaineActif.id, frequence: '__FREQ__'}) }}".replace('__FREQ__', freq);
-            fetch(url).then(res => res.json()).then(data => {
-                sectionInd.classList.remove('hidden');
-                sectionSousInd.classList.add('hidden');
-                sectionAnnee.classList.add('hidden');
-                viderPlagePeriodique("En attente de sélection...");
-
-                if (data.length > 0) {
-                    listInd.innerHTML = data.map(ind => {
-                        const isChecked = savedInds.includes(ind.id.toString()) ? 'checked' : '';
-                        return `
-                            <label class="cursor-pointer">
-                                <input type="radio" name="filtre_indicateur[]" value="${ind.id}" ${isChecked} class="peer sr-only indicateur-checkbox">
-                                <div class="px-4 py-2 text-xs font-bold text-gray-600 bg-white border border-gray-200 rounded-full transition-all peer-checked:bg-blue-600 peer-checked:text-white peer-checked:border-blue-600 hover:bg-gray-50">${ind.libelle}</div>
-                            </label>`;
-                    }).join('');
-                    const activeInd = document.querySelector('.indicateur-checkbox:checked');
-                    if (activeInd) loadInitialData(activeInd.value, freq);
-                }
-            });
-        }
-
-        // --- 2. CHARGEMENT INITIAL (SOUS-IND ET TOUTES LES PÉRIODES) ---
-        function loadInitialData(indId, freq) {
-            // ÉTAPE CLÉ AJOUTÉE : On vide et on cache la zone AVANT de vérifier les nouveaux
-            listSousInd.innerHTML = '';
+    // --- 1. CHARGEMENT DES INDICATEURS ---
+    function loadIndicateurs(freq) {
+        if (!freq) return;
+        const url = "{{ path('api_get_indicateurs_par_frequence', {domaineId: domaineActif.id, frequence: '__FREQ__'}) }}".replace('__FREQ__', freq);
+        
+        fetch(url).then(res => res.json()).then(data => {
+            sectionInd.classList.remove('hidden');
             sectionSousInd.classList.add('hidden');
+            sectionAnnee.classList.add('hidden');
+            if (sectionPeriode) sectionPeriode.classList.add('hidden');
 
-            // A. Charger les Sous-Indicateurs
-            const urlSousInd = "{{ path('api_get_sous_indicateurs', {indicateurId: '999', frequence: '__FREQ__'}) }}".replace('999', indId).replace('__FREQ__', freq);
-            fetch(urlSousInd).then(res => res.json()).then(data => {
-                if (data.length > 0) {
-                    // S'il y a des données, on affiche la section et on la remplit
-                    sectionSousInd.classList.remove('hidden');
-                    listSousInd.innerHTML = data.map(si => {
-                        const isChecked = (savedSousInds.includes(si.id.toString())) ? 'checked' : '';
-                        return `
-                            <label class="cursor-pointer">
-                                <input type="checkbox" name="filtre_sous_indicateur[]" value="${si.id}" ${isChecked} class="peer sr-only">
-                                <div class="px-3 py-1.5 text-[11px] font-bold border rounded-lg transition-all bg-white text-gray-500 border-gray-200 peer-checked:bg-blue-50 peer-checked:text-blue-700 peer-checked:border-blue-700">${si.libelle}</div>
-                            </label>`;
-                    }).join('');
-                } else {
-                    // S'il n'y a pas de données, on s'assure que la section reste cachée
-                    sectionSousInd.classList.add('hidden');
-                }
-            });
+            listInd.innerHTML = data.map(ind => {
+                const isChecked = savedInds.includes(ind.id.toString()) ? 'checked' : '';
+                return `
+                    <label class="cursor-pointer">
+                        <input type="radio" name="filtre_indicateur[]" value="${ind.id}" ${isChecked} class="peer sr-only indicateur-checkbox">
+                        <div class="px-4 py-2 text-xs font-bold text-gray-600 bg-white border border-gray-200 rounded-full transition-all peer-checked:bg-blue-600 peer-checked:text-white peer-checked:border-blue-600 hover:bg-gray-50">${ind.libelle}</div>
+                    </label>`;
+            }).join('');
 
-            // B. Charger TOUTES les périodes de l'indicateur
-            const urlPeriodes = "{{ path('api_get_periodes', {indicateurId: '999', frequence: '__FREQ__'}) }}"
-                .replace('999', indId)
-                .replace('__FREQ__', freq);
+            const activeInd = document.querySelector('.indicateur-checkbox:checked');
+            if (activeInd) loadInitialData(activeInd.value, freq);
+        });
+    }
 
-            fetch(urlPeriodes).then(res => res.json()).then(periodes => {
-                toutesLesPeriodes = periodes; // On sauvegarde tout localement
+    // --- 2. CHARGEMENT DES DONNÉES (SOUS-IND ET PÉRIODES) ---
+    function loadInitialData(indId, freq) {
+        sectionAnnee.classList.remove('hidden');
+        if (sectionPeriode) sectionPeriode.classList.remove('hidden');
 
-                if (freq === 'Annuelle') {
-                    // Si Annuel, on cache les années et on remplit la plage avec les périodes directement
-                    sectionAnnee.classList.add('hidden');
-                    remplirPlagePeriodique(toutesLesPeriodes);
-                } else {
-                    // Sinon, on affiche le bloc années et on extrait les années uniques
-                    sectionAnnee.classList.remove('hidden');
-                    
-                    // Extraction sécurisée des années uniques triées
-                    const anneesUniques = [...new Set(toutesLesPeriodes
-                        .filter(p => p && p.annee)
-                        .map(p => parseInt(p.annee, 10))
-                    )].sort((a, b) => a - b);
-                    
-                    remplirSelect(anneeDebut, anneesUniques, false);
-                    remplirSelect(anneeFin, anneesUniques, false);
-                    
-                    viderPlagePeriodique("Sélectionnez une plage d'années d'abord");
-                }
-            });
-        }
-
-        // --- 3. FILTRAGE LOCAL PAR PLAGE D'ANNÉES ---
-        function filtrerPeriodesParAnnee() {
-            const debStr = anneeDebut.value;
-            const finStr = anneeFin.value;
-
-            if (debStr && finStr) {
-                const deb = parseInt(debStr, 10);
-                const fin = parseInt(finStr, 10);
-                
-                const min = Math.min(deb, fin);
-                const max = Math.max(deb, fin);
-
-                // On filtre les périodes locales
-                const periodesFiltrees = toutesLesPeriodes.filter(p => {
-                    const anneeP = parseInt(p.annee, 10);
-                    return anneeP >= min && anneeP <= max;
-                });
-
-                remplirPlagePeriodique(periodesFiltrees);
-            }
-        }
-
-        // --- ÉVÉNEMENTS ---
-        document.addEventListener('change', (e) => {
-            if (e.target.classList.contains('frequence-radio')) {
-                loadIndicateurs(e.target.value);
-            }
-            if (e.target.classList.contains('indicateur-checkbox')) {
-                const freq = document.querySelector('.frequence-radio:checked').value;
-                loadInitialData(e.target.value, freq);
-            }
-            if (e.target.id === 'annee_debut' || e.target.id === 'annee_fin') {
-                filtrerPeriodesParAnnee();
-            }
+        // A. Sous-Indicateurs
+        const urlSousInd = "{{ path('api_get_sous_indicateurs', {indicateurId: '999', frequence: '__FREQ__'}) }}".replace('999', indId).replace('__FREQ__', freq);
+        fetch(urlSousInd).then(res => res.json()).then(data => {
+            // Utilisation du toggle : cache si vide, montre si rempli (Remplace le IF/ELSE)
+            sectionSousInd.classList.toggle('hidden', data.length === 0);
+            
+            listSousInd.innerHTML = data.map(si => {
+                const isChecked = savedSousInds.includes(si.id.toString()) ? 'checked' : '';
+                return `
+                    <label class="cursor-pointer">
+                        <input type="checkbox" name="filtre_sous_indicateur[]" value="${si.id}" ${isChecked} class="peer sr-only">
+                        <div class="px-3 py-1.5 text-[11px] font-bold border rounded-lg transition-all bg-white text-gray-500 border-gray-200 peer-checked:bg-blue-50 peer-checked:text-blue-700 peer-checked:border-blue-700">${si.libelle}</div>
+                    </label>`;
+            }).join('');
         });
 
-        // Trigger initial au chargement de la page
-        const activeFreq = document.querySelector('.frequence-radio:checked');
-        if (activeFreq) loadIndicateurs(activeFreq.value);
+        // B. Périodes
+        const urlPeriodes = "{{ path('api_get_periodes', {indicateurId: '999', frequence: '__FREQ__'}) }}".replace('999', indId).replace('__FREQ__', freq);
+        fetch(urlPeriodes).then(res => res.json()).then(periodes => {
+            console.log("🔍 ÉTAPE 1 : Données brutes reçues du serveur :", periodes);
+                
+                if (periodes.length === 0) {
+                    console.warn("⚠️ Attention : L'API a renvoyé un tableau VIDE.");
+                }
 
-        // --- APEXCHARTS ET EXPORT (INCHANGÉ) ---
+            toutesLesPeriodes = periodes;
+
+            // Utilisation de Set() pour éliminer les doublons d'années direct à la source
+            // Remplace l'ancienne ligne de calcul des années par celle-ci :
+            const annees = [...new Set(periodes.map(p => {
+                if (p.annee) return p.annee;
+                // Si annee est null, on essaie d'extraire les 4 chiffres du libellé (ex: "T1 2018" -> 2018)
+                const match = p.libelle.match(/\d{4}/);
+                return match ? match[0] : null;
+            }))].filter(a => a !== null).sort();   
+                     
+            console.log("🔍 ÉTAPE 2 : Années extraites :", annees);
+            
+            populateDropdown(selectAnneeDebut, annees, false, savedAnneeD);
+            populateDropdown(selectAnneeFin, annees, false, savedAnneeF);
+
+            if (freq === 'Annuelle') {
+                filtrerPeriodesDynamiquement();
+                selectPeriodeDebut?.parentElement.classList.add('hidden');
+                selectPeriodeFin?.parentElement.classList.add('hidden');
+            } else {
+                selectPeriodeDebut?.parentElement.classList.remove('hidden');
+                selectPeriodeFin?.parentElement.classList.remove('hidden');
+                
+                // Si on a déjà une année sauvegardée, on filtre. Sinon, on met le texte d'attente.
+                if (savedAnneeD) {
+                    filtrerPeriodesDynamiquement();
+                } else {
+                    selectPeriodeDebut.innerHTML = '<option value="">Sélectionnez les années d\'abord</option>';
+                    selectPeriodeFin.innerHTML = '<option value="">Sélectionnez les années d\'abord</option>';
+                }
+            }
+        });
+    }
+
+    // --- 3. FILTRAGE LOCAL INTELLIGENT (ANNÉES -> PÉRIODES) ---
+    function filtrerPeriodesDynamiquement() {
+        const anneeD = parseInt(selectAnneeDebut.value);
+        const anneeF = parseInt(selectAnneeFin.value) || 9999;
+
+        console.log(`🔍 ÉTAPE 3 : Filtrage entre ${anneeD} et ${anneeF}`);
+
+        if (!anneeD) return;
+
+        const periodesFiltrees = toutesLesPeriodes.filter(p => {
+            const a = parseInt(p.annee);
+            return a >= anneeD && a <= anneeF;
+        });
+
+        periodesFiltrees.sort((a, b) => a.id - b.id);
+
+        console.log("🔍 ÉTAPE 4 : Nombre de périodes après filtrage :", periodesFiltrees.length);
+        // On passe savedPeriodeD/F pour que le navigateur se souvienne du mois/trimestre choisi
+        populateDropdown(selectPeriodeDebut, periodesFiltrees, true, savedPeriodeD);
+        populateDropdown(selectPeriodeFin, periodesFiltrees, true, savedPeriodeF);
+    }
+
+    // --- ÉCOUTEURS (DÉLÉGATION GLOBALE & FOREACH) ---
+    // On écoute tout le document pour les boutons générés dynamiquement (radio/checkbox)
+    document.addEventListener('change', e => {
+        if (e.target.classList.contains('frequence-radio')) {
+            loadIndicateurs(e.target.value);
+        }
+        if (e.target.classList.contains('indicateur-checkbox')) {
+            // L'Optional Chaining '?.' sécurise le code si rien n'est coché
+            const freq = document.querySelector('.frequence-radio:checked')?.value;
+            loadInitialData(e.target.value, freq);
+        }
+    });
+
+    // Écouteurs groupés pour les selects d'années (Syntaxe DRY : Don't Repeat Yourself)
+    [selectAnneeDebut, selectAnneeFin].forEach(el => {
+        if (el) el.addEventListener('change', filtrerPeriodesDynamiquement);
+    });
+
+    // --- INITIALISATION AU CHARGEMENT ---
+    const startFreq = document.querySelector('.frequence-radio:checked');
+    if (startFreq) loadIndicateurs(startFreq.value);
+
+        // --- APEXCHARTS ET EXPORT ---
         {% if valeurs is not empty %}
-           /* new ApexCharts(document.querySelector("#mainChart"), {
-                series: {{ chartSeries|raw }},
-                chart: { type: 'area', height: 400, toolbar: { show: true } },
-                xaxis: { categories: {{ chartLabels|raw }} },
-                stroke: { curve: 'smooth', width: 3 },
-                colors: ['#1D4ED8', '#10B981', '#F59E0B', '#EF4444'],
-                fill: { type: 'gradient', gradient: { shadeIntensity: 1, opacityFrom: 0.45, opacityTo: 0.05 } }
-            }).render(); */
-
-                // Remplace le bloc d'initialisation par celui-ci :
             new ApexCharts(document.querySelector("#mainChart"), {
                 series: {{ chartSeries|raw }},
                 chart: { 
                     type: 'area', 
                     height: 400, 
-                    toolbar: { show: false } // On cache aussi la barre d'outils pour épurer
+                    toolbar: { show: false }
                 },
                 xaxis: { categories: {{ chartLabels|raw }} },
-                stroke: { curve: 'smooth', width: 2 }, // Ligne un peu plus fine (2 au lieu de 3)
+                stroke: { curve: 'smooth', width: 2 },
                 
-                // --- AJOUTS POUR ALLÉGER ---
-                legend: { show: false },        // Supprime la liste des sous-indicateurs en bas
-                tooltip: { enabled: true },    //  l'étiquette qui suit la souris
-                markers: { size: 0 },           // Supprime les cercles sur chaque point de donnée
-                // ----------------------------
-
+                legend: { show: false },
+                tooltip: { enabled: true },
+                markers: { size: 0 },
+                
                 colors: ['#1D4ED8', '#10B981', '#F59E0B', '#EF4444'],
                 fill: { 
                     type: 'gradient', 
@@ -366,4 +412,5 @@
         .overflow-x-auto::-webkit-scrollbar-track { background: #f1f1f1; border-radius: 10px; }
         .overflow-x-auto::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 10px; }
     </style>
+    
 {% endblock %}

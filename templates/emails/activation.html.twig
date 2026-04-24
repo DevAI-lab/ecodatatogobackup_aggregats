@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <style>
+        body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; background-color: #f4f7f6; margin: 0; padding: 0; }
+        .container { max-width: 600px; margin: 20px auto; background-color: #ffffff; border-radius: 8px; overflow: hidden; border: 1px solid #e0e0e0; }
+        .header { background-color: #1a202c; padding: 30px; text-align: center; }
+        .header h1 { color: #ffffff; margin: 0; font-size: 24px; text-transform: uppercase; letter-spacing: 2px; }
+        .content { padding: 40px; color: #4a5568; line-height: 1.6; }
+        .content h2 { color: #2d3748; margin-top: 0; }
+        .button-container { text-align: center; margin: 30px 0; }
+        .button { background-color: #2f855a; color: #ffffff !important; padding: 15px 30px; text-decoration: none; border-radius: 5px; font-weight: bold; display: inline-block; }
+        .footer { background-color: #f7fafc; padding: 20px; text-align: center; font-size: 12px; color: #a0aec0; }
+        .link-alt { font-size: 11px; color: #cbd5e0; margin-top: 20px; word-break: break-all; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1> MINISTERE ECONOMIE </h1>
+        </div>
+        
+        <div class="content">
+            <h2>Bienvenue, {{ user.prenom }} !</h2>
+            <p>Un nouveau compte vient de vous être créé sur la plateforme <strong> Ministère de l'économie </strong>.</p>
+            <p>Pour accéder à votre espace de gestion et finaliser votre inscription, vous devez définir votre mot de passe personnel en cliquant sur le bouton ci-dessous :</p>
+            
+            <div class="button-container">
+                <a href="{{ url('app_reset_password', {token: resetToken.token}) }}" class="button">
+                    ACTIVER MON COMPTE
+                </a>
+            </div>
+            
+            <p><strong>Note :</strong> Ce lien est à usage unique et expirera dans {{ resetToken.expiresAt|date('H') }} heures.</p>
+            <p>Une fois votre mot de passe défini, votre compte sera automatiquement activé et vous pourrez vous connecter immédiatement.</p>
+            
+            <hr style="border: 0; border-top: 1px solid #edf2f7; margin: 30px 0;">
+            
+            <p style="font-size: 13px;">Si vous rencontrez des difficultés avec le bouton, copiez et collez l'adresse suivante dans votre navigateur :</p>
+            <div class="link-alt">
+                {{ url('app_reset_password', {token: resetToken.token}) }}
+            </div>
+        </div>
+        
+        <div class="footer">
+            &copy; {{ "now"|date("Y") }} Mémo World - Plateforme de gestion économique.<br>
+            Ceci est un message automatique, merci de ne pas y répondre.
+        </div>
+    </div>
+</body>
+</html>

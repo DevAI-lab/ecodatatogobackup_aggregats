@@ -59,23 +59,40 @@ class PeriodeRepository extends ServiceEntityRepository
     /**
      * MÉTHODE EXISTANTE : Conservée pour la compatibilité de la plateforme
      */
-    public function findUsedByIndicateurAndFrequence(int $indicateurId, string $frequence)
-    {
+  /**
+     * MÉTHODE MISE À JOUR : Gère les plages d'années optionnelles et le tri croissant
+     */
+    public function findUsedByIndicateurAndFrequence(
+        int $indicateurId, 
+        string $frequence, 
+        ?int $anneeDebut = null, 
+        ?int $anneeFin = null
+    ) {
         $qb = $this->createQueryBuilder('p')
-            ->innerJoin('App\Entity\ValeurIndicateur', 'v', 'WITH', 'v.periode = p')
+            ->select('p.id', 'p.libelle', 'p.annee', 'p.dateDebut') // Remplacé date_reference par dateDebut
+            ->innerJoin('p.valeurIndicateurs', 'v')
             ->where('v.indicateur = :indId')
             ->andWhere('p.typePeriode = :freq')
             ->setParameter('indId', $indicateurId)
             ->setParameter('freq', $frequence);
 
-        if ($frequence !== 'toutes') {
-            $qb->andWhere('p.typePeriode = :freq')
-               ->setParameter('freq', $frequence);
+        // Si le JS envoie une année de début, on filtre
+        if ($anneeDebut) {
+            $qb->andWhere('p.annee >= :debut')
+               ->setParameter('debut', $anneeDebut);
         }
-        
-        return $qb->orderBy('p.date_reference', 'ASC')
+
+        // Si le JS envoie une année de fin, on filtre
+        if ($anneeFin) {
+            $qb->andWhere('p.annee <= :fin')
+               ->setParameter('fin', $anneeFin);
+        }
+
+        return $qb->orderBy('p.dateDebut', 'ASC') // Tri croissant par dateDebut
+            ->addOrderBy('p.annee', 'ASC') 
+            ->distinct()
             ->getQuery()
-            ->getResult();
+            ->getArrayResult();
     }
 
 
