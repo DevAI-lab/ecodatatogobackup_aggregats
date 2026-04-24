@@ -1,6 +1,9 @@
 body {
     background-color: #f5f8fc;
     font-family: Arial, sans-serif;
+    display: flex;
+    flex-direction: column;
+    min-height: 100vh;
 }
 
 .page-statistiques {
@@ -39,6 +42,11 @@ body {
     padding: 30px;
 }
 
+
+.main {
+            flex: 1;
+        }
+
 .content h1 {
     color: #0d47a1;
     margin-bottom: 20px;
@@ -51,8 +59,15 @@ table {
     min-width: max-content;
     border-spacing: 0px;    
     
-
 }
+
+
+.table-container {
+    width: 100%;
+    overflow-x: auto;
+    position: relative;
+}
+
 
 th {
     background-color: #1976d2;
@@ -66,6 +81,8 @@ th {
     font-size: 18px;
     outline: 0.7px solid black;
     border: 1.5px solid black;
+    background-clip: padding-box;
+
 
 }
 
@@ -77,6 +94,8 @@ td {
     font-size: 15px;
     border: 1px solid rgb(177, 177, 177);
     padding-left: 20px;
+    background-clip: padding-box;
+
     
 
 }

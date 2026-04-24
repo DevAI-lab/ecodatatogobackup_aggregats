@@ -196,8 +196,8 @@ document.addEventListener('DOMContentLoaded', () => {
     const filterForm = document.getElementById('filterForm');
 
     // --- VARIABLES SAUVEGARDÉES (TWIG) ---
-    const savedInds = {{ queryInds|json_encode|raw }};
-    const savedSousInds = {{ querySousInds|json_encode|raw }};
+    const savedInds = {{ (queryInds ?? [])|json_encode|raw }};
+    const savedSousInds = {{ (querySousInds ?? [])|json_encode|raw }};
     const savedAnneeD = "{{ app.request.query.get('annee_debut') }}";
     const savedAnneeF = "{{ app.request.query.get('annee_fin') }}";
     const savedPeriodeD = "{{ app.request.query.get('periode_debut') }}";
@@ -405,12 +405,6 @@ document.addEventListener('DOMContentLoaded', () => {
     }
     </script>
 
-    <style>
-        .animate-fade-in { animation: fadeIn 0.4s ease-out; }
-        @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
-        .overflow-x-auto::-webkit-scrollbar { height: 8px; }
-        .overflow-x-auto::-webkit-scrollbar-track { background: #f1f1f1; border-radius: 10px; }
-        .overflow-x-auto::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 10px; }
-    </style>
+
     
 {% endblock %}

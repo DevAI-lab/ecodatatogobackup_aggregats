@@ -34,16 +34,19 @@ security:
                 path: /
 
     access_control:
-        # 1. AUTORISER le login pour tout le monde (Important !)
+        # 1. ACCÈS PUBLIC : Tout le monde peut voir ces pages
         - { path: ^/login, roles: PUBLIC_ACCESS }
+        - { path: ^/statistiques, roles: PUBLIC_ACCESS }
         
-        # 2. PROTÉGER la gestion des users (Attention au 's' !)
-        # On met ^/admin/user pour correspondre à ton UserController
+        # 2. ACCÈS RESTREINT : Uniquement pour les employés connectés
+        # Protection de la gestion des utilisateurs (Admins uniquement)
         - { path: ^/admin/user, roles: ROLE_ADMIN }
         
-        # 3. Le reste
-        - { path: ^/statistiques, roles: ROLE_USER }
-        - { path: ^/import/history, roles: ROLE_MANAGER }
+        # Protection des imports et de l'historique (Managers et +)
+        - { path: ^/import, roles: ROLE_MANAGER }
+
+        # Optionnel : Forcer la connexion pour toute autre page d'administration non listée
+        # - { path: ^/admin, roles: ROLE_USER }
 
 when@test:
     security:
