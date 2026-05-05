@@ -38,6 +38,7 @@ class SmartImportService
      */
     public function importerFichier(string $cheminFichier, DomaineEconomique $domaineActif, string $extension, bool $dryRun = false): array
     {
+        $reader = IOFactory::createReader(ucfirst($extension));
         ini_set('memory_limit', '512M');
         set_time_limit(300);
 
@@ -49,13 +50,20 @@ class SmartImportService
         ];
 
         try {
-            // Configuration spéciale pour lire correctement les points-virgules des CSV
-            if (strtolower($extension) === 'csv') {
+            if ($extension === 'csv') {
+                // 1. Détection de l'encodage
+                $contenu = file_get_contents($cheminFichier);
+                $encodage = mb_check_encoding($contenu, 'UTF-8') ? 'UTF-8' : 'CP1252';
+                
+                // 2. Configuration du Reader CSV
                 $reader = new \PhpOffice\PhpSpreadsheet\Reader\Csv();
                 $reader->setDelimiter(';');
-                $reader->setInputEncoding('UTF-8');
+                $reader->setInputEncoding($encodage); // On utilise la détection réelle
+                
+                // 3. Chargement effectif du fichier
                 $spreadsheet = $reader->load($cheminFichier);
             } else {
+                // Pour Excel (XLSX), IOFactory gère l'UTF-8 nativement
                 $spreadsheet = IOFactory::load($cheminFichier);
             }
             
@@ -66,7 +74,6 @@ class SmartImportService
             return $rapport;
         }
 
-        // ... le reste de ton code reste exactement le même à partir de :
         $this->cacheSI = [];
         // ...
         $this->cacheIndicateurs = [];
@@ -197,9 +204,10 @@ class SmartImportService
      */
     private function standardiserLibellePeriode(string $libelle): string
     {
-        $libelle = strtoupper($libelle);
+        // Utilisation de mb_strtoupper pour les caractères multibytes
+        $libelle = mb_strtoupper(trim($libelle), 'UTF-8');
 
-        if (preg_match('/^([A-ZÉÛ]+)-(\d{2})$/', $libelle, $matches)) {
+        if (preg_match('/^([A-ZÉÛ]+)-(\d{2})$/u', $libelle, $matches)) {
             $moisShort = $matches[1];
             $anneeShort = $matches[2];
             $anneeFull = ($anneeShort > 50 ? "19" : "20") . $anneeShort;
