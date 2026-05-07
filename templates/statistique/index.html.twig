@@ -53,10 +53,17 @@
                         {% endfor %}
                     </div>
                 </div>
-
-                {# 2. CHOIX DES INDICATEURS #}
+                 {# 2. CHOIX DES INDICATEURS #}
                 <div id="section-indicateurs" class="hidden animate-fade-in">
-                    <label class="block text-sm font-bold text-gray-700 mb-3 ml-1">2. Sélectionnez l'indicateur</label>
+                    <label class="block text-sm font-bold text-gray-700 mb-3 ml-1">
+                    
+                            {% if domaineActif.code == 'EDU' %}
+                                2. Sélectionnez la zone ou la région
+                            {% else %}
+                                2. Sélectionner l'indicateur
+                            {% endif %}
+
+                   </label>
                     <div id="list-indicateurs" class="flex flex-wrap gap-2">
                         {# Injecté par JS #}
                     </div>
@@ -64,7 +71,14 @@
 
                 {# 3. CHOIX DES SOUS-INDICATEURS #}
                 <div id="section-sous-indicateurs" class="mb-6 p-4 bg-blue-50/50 rounded-xl border border-blue-100 hidden overflow-y-auto max-h-40 scrollbar-thin scrollbar-thumb-blue-200">
-                    <label class="text-xs font-bold text-blue-800 uppercase tracking-wider mb-3 sticky top-0 bg-blue-50/50 py-1"> Sous-Indicateurs disponibles </label>
+                    <label class="block text-sm font-bold text-blue-800 uppercase tracking-wider-700 mb-2">
+                            {% if domaineActif.code == 'EDU' %}
+                                3. Sélectionnez les indicateurs
+                            {% else %}
+                                3. Sélectionnez les sous-indicateurs
+                            {% endif %}
+                   
+                    </label>
                     <div id="list-sous-indicateurs" class="flex flex-wrap gap-2">
                         {# Injecté par JS #}
                     </div>
@@ -72,7 +86,7 @@
 
                 {# --- BLOC : FILTRE PAR ANNÉES --- #}
                 <div id="section-filtre-annees" class="hidden pt-4 border-t border-gray-100">
-                    <label class="block text-sm font-bold text-gray-700 mb-3 ml-1">Filtrer par plage d'années (Optionnel)</label>
+                    <label class="block text-sm font-bold text-gray-700 mb-3 ml-1"> 4. Sélectionnez les années </label>
                     <div class="grid grid-cols-2 md:grid-cols-4 gap-4">
                         <div>
                             <select id="annee_debut" name="annee_debut" class="w-full rounded-xl border-gray-200 text-sm focus:ring-blue-500 shadow-sm">
@@ -91,7 +105,7 @@
                 {# CORRECTION: Ajout de l'ID section-filtre-periodes ici #}
                 <div id="section-filtre-periodes" class="grid grid-cols-1 md:grid-cols-3 gap-4 pt-4 border-t border-gray-100 items-end hidden">
                     <div>
-                        <label class="block text-xs font-bold text-gray-400 uppercase mb-2 ml-1">De la période</label>
+                        <label class="block text-xs font-bold text-gray-400 uppercase mb-2 ml-1"> 5. Sélectionnez la période</label>
                         <select id="periode_debut" name="periode_debut" class="w-full rounded-xl border-gray-200 text-sm focus:ring-blue-500 shadow-sm">
                             <option value="">Début...</option>
                         </select>
@@ -148,7 +162,11 @@
                         <div class="flex justify-between items-center mt-4 p-4 bg-gray-50 rounded-lg">
                             <div class="pagination">
                                 {% if currentPage > 1 %}
-                                    <a href="{{ path('app_statistiques', app.request.query.all|merge({'page': currentPage - 1})) }}">
+                                    {# Bouton Précédent #}
+                                    <a href="{{ path('app_statistiques', app.request.query.all|merge({
+                                        'codeDomaine': domaineActif.code, 
+                                        'page': currentPage - 1
+                                    })) }}">
                                         Précédent
                                     </a>
                                 {% endif %}
@@ -156,9 +174,13 @@
                                 <span>Page {{ currentPage }} sur {{ totalPages }}</span>
 
                                 {% if currentPage < totalPages %}
-                                    <a href="{{ path('app_statistiques', app.request.query.all|merge({'page': currentPage + 1})) }}">
-                                        Suivant
-                                    </a>
+                                    {# Bouton Suivant #}
+                                        <a href="{{ path('app_statistiques', app.request.query.all|merge({
+                                            'codeDomaine': domaineActif.code, 
+                                            'page': currentPage + 1
+                                        })) }}">
+                                            Suivant
+                                        </a>
                                 {% endif %}
                             </div>
                         </div>
@@ -384,6 +406,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 legend: { show: false },
                 tooltip: { enabled: true },
                 markers: { size: 0 },
+                dataLabels: { enabled: false },
                 
                 colors: ['#1D4ED8', '#10B981', '#F59E0B', '#EF4444'],
                 fill: { 

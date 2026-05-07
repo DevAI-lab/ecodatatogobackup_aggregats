@@ -53,8 +53,9 @@ class ValeurIndicateurRepository extends ServiceEntityRepository
         }
 
         if (!empty($frequences)) {
-            $qb->andWhere('p.typePeriode IN (:freqs)')->setParameter('freqs', $frequences);
-        }
+        // Si c'est une chaîne simple (une seule fréquence), on la traite correctement
+            $qb->andWhere('p.typePeriode = :freqs')->setParameter('freqs', $frequences);        
+       }
 
         if ($dateDebut) {
             $qb->andWhere('p.dateDebut >= :debut')->setParameter('debut', $dateDebut);
@@ -79,7 +80,7 @@ class ValeurIndicateurRepository extends ServiceEntityRepository
         $dateDebut = null, 
         $dateFin = null,
         int $page = 1,    
-        int $limit = 50   
+        int $limit = 200   
     ): array {
         $offset = ($page - 1) * $limit; // Calcul du point de départ
 
@@ -97,7 +98,7 @@ class ValeurIndicateurRepository extends ServiceEntityRepository
         $this->appliquerFiltresCommuns($qb, $domaine, $recherche, $indicateurs, $frequences, $sousIndicateurs, $dateDebut, $dateFin);
 
         // 3. On applique le tri et la pagination, puis on retourne le résultat
-        return $qb->orderBy('p.dateDebut', 'DESC')
+        return $qb->orderBy('p.dateDebut', 'ASC')
                   ->setFirstResult($offset)
                   ->setMaxResults($limit) // Utilise bien la variable $limit passée en paramètre
                   ->getQuery()

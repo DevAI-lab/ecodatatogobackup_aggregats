@@ -26,7 +26,7 @@ class StatistiqueController extends AbstractController
     ): Response {
             // 1. On récupère le numéro de page (1 par défaut)
         $page = $request->query->getInt('page', 1);
-        $limit = 50; // Nombre de lignes par page
+        $limit = 200; // Nombre de lignes par page
 
         $domaine = $domaineRepo->findOneBy(['code' => $codeDomaine]);
         if (!$domaine) throw $this->createNotFoundException("Domaine inconnu.");
@@ -38,10 +38,21 @@ class StatistiqueController extends AbstractController
         $idDebut = $request->query->get('periode_debut');
         $idFin = $request->query->get('periode_fin');
         $search = $request->query->get('q');
+        $anneeDebut = $request->query->get('annee_debut');
+        $anneeFin = $request->query->get('annee_fin');
 
         // On récupère les dates de plage (rapide car ID unique)
         $dateDebutObj = $idDebut ? $periodeRepo->find($idDebut)?->getDateDebut() : null;
         $dateFinObj = $idFin ? $periodeRepo->find($idFin)?->getDateFin() : null;
+
+        // 3. CORRECTIF : Si on n'a pas de période précise mais qu'on a une année
+        if (!$dateDebutObj && $anneeDebut) {
+            $dateDebutObj = new \DateTime($anneeDebut . '-01-01 00:00:00');
+        }
+        if (!$dateFinObj && $anneeFin) {
+            // On prend le 31 décembre de l'année de fin
+            $dateFinObj = new \DateTime($anneeFin . '-12-31 23:59:59');
+        }
 
         // 1. APPEL DU REPOSITORY (Utilise la version getArrayResult de l'étape précédente)
         $valeurs = $repo->findByFiltres(
