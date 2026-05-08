@@ -22,102 +22,144 @@ class StatistiqueController extends AbstractController
         ValeurIndicateurRepository $repo,
         DomaineEconomiqueRepository $domaineRepo,
         PeriodeRepository $periodeRepo,
+        IndicateurRepository $indRepo, // AJOUT : Nécessaire pour détecter s'il faut faire une Somme ou une Moyenne
         Request $request,
     ): Response {
-            // 1. On récupère le numéro de page (1 par défaut)
         $page = $request->query->getInt('page', 1);
-        $limit = 200; // Nombre de lignes par page
+        $limit = 200;
 
         $domaine = $domaineRepo->findOneBy(['code' => $codeDomaine]);
         if (!$domaine) throw $this->createNotFoundException("Domaine inconnu.");
 
         $domaines = $domaineRepo->findAll();
-        $selectedInds = $request->query->all('filtre_indicateur');
-        $selectedFreq = $request->query->get('frequence');
+
+        // Récupération des filtres
+        $selectedInds     = $request->query->all('filtre_indicateur');
+        $selectedFreq     = $request->query->get('frequence');
         $selectedSousInds = $request->query->all('filtre_sous_indicateur');
-        $idDebut = $request->query->get('periode_debut');
-        $idFin = $request->query->get('periode_fin');
-        $search = $request->query->get('q');
-        $anneeDebut = $request->query->get('annee_debut');
-        $anneeFin = $request->query->get('annee_fin');
+        $idDebut          = $request->query->get('periode_debut');
+        $idFin            = $request->query->get('periode_fin');
+        $anneeDebut       = $request->query->get('annee_debut');
+        $anneeFin         = $request->query->get('annee_fin');
+        $search           = $request->query->get('q');
 
-        // On récupère les dates de plage (rapide car ID unique)
+        $notices = [];
+
+        // Conversion des périodes en objets DateTime
         $dateDebutObj = $idDebut ? $periodeRepo->find($idDebut)?->getDateDebut() : null;
-        $dateFinObj = $idFin ? $periodeRepo->find($idFin)?->getDateFin() : null;
+        $dateFinObj   = $idFin   ? $periodeRepo->find($idFin)?->getDateFin()   : null;
 
-        // 3. CORRECTIF : Si on n'a pas de période précise mais qu'on a une année
         if (!$dateDebutObj && $anneeDebut) {
             $dateDebutObj = new \DateTime($anneeDebut . '-01-01 00:00:00');
         }
         if (!$dateFinObj && $anneeFin) {
-            // On prend le 31 décembre de l'année de fin
             $dateFinObj = new \DateTime($anneeFin . '-12-31 23:59:59');
         }
 
-        // 1. APPEL DU REPOSITORY (Utilise la version getArrayResult de l'étape précédente)
+        // ------------------------------------------------------------
+        // 1. RECHERCHE DIRECTE (données exactement à la fréquence demandée)
+        // ------------------------------------------------------------
         $valeurs = $repo->findByFiltres(
             $domaine, 
             $search, 
-            $selectedInds, 
-            $selectedFreq, 
+            $selectedInds,
+            $selectedFreq, // Note : Assurez-vous que le repository gère bien cette variable
             $selectedSousInds,
-            $dateDebutObj,
+            $dateDebutObj, 
             $dateFinObj,
-            $page,   // TRANSMISSION
-            $limit   // TRANSMISSION
+            $page, 
+            $limit
         );
 
-
         $totalLignes = $repo->countByFiltres(
-            $domaine,
-            $search,
+            $domaine, 
+            $search, 
             $selectedInds,
             $selectedFreq,
             $selectedSousInds,
-            $dateDebutObj,
+            $dateDebutObj, 
             $dateFinObj
         );
-
         $totalPages = ceil($totalLignes / $limit);
-            // Il faut aussi calculer le nombre total de pages pour l'affichage
-        // 2. LOGIQUE D'ALERTE OPTIMISÉE (Seulement si vide)
-        $alerteFrequence = null;
-        if (empty($valeurs) && !empty($selectedInds)) {
-            // Ici, on pourrait optimiser mais restons sur l'essentiel pour la vitesse de la page
-            $alerteFrequence = "Aucune donnée trouvée pour cette période ou cette fréquence.";
+
+        // ------------------------------------------------------------
+        // 2. SI AUCUN RÉSULTAT MAIS FRÉQUENCE SUPÉRIEURE -> AGRÉGATION
+        // ------------------------------------------------------------
+        $frequencesAgregeables = ['Annuelle', 'Semestrielle', 'Trimestrielle'];
+        // Note: Assurez-vous que vos valeurs de fréquence sont en majuscules si votre BDD l'est
+
+        if (empty($valeurs) && in_array(strtoupper($selectedFreq), $frequencesAgregeables) && !empty($selectedInds)) {
+            
+            // Déterminer le type de calcul (SOMME ou MOYENNE)
+            $typeCalcul = 'SUM'; // par défaut
+            
+            // Heuristique automatique : on vérifie les mots-clés dans les indicateurs sélectionnés
+            foreach ($selectedInds as $idInd) {
+                $ind = $indRepo->find($idInd);
+                if ($ind && preg_match('/taux|prix|pourcentage|indice|moyenne/i', $ind->getLibelle())) {
+                    $typeCalcul = 'AVG'; // On bascule en moyenne !
+                    break;
+                }
+            }
+
+            $valeursAggregees = $repo->findAggregatedData(
+                $domaine,
+                $selectedInds,
+                strtoupper($selectedFreq),
+                $anneeDebut,
+                $anneeFin,
+                // $selectedSousInds, // Si votre repository l'accepte, sinon enlevez cette ligne
+                $typeCalcul
+            );
+
+            if (!empty($valeursAggregees)) {
+                $valeurs = $valeursAggregees;
+                
+                // Génération des notices pour l'utilisateur
+                foreach ($valeurs as &$v) {
+                    if ($v['nb_present'] > 0) {
+                        $notices[$v['periode_libelle']] = sprintf(
+                            "Valeur calculée (%s) à partir des périodes : %s",
+                            ($typeCalcul === 'SUM' ? 'Somme' : 'Moyenne'),
+                            $v['liste_periodes']
+                        );
+                    }
+                }
+                // On suppose qu'une fois agrégées, les données tiennent sur une page
+                $totalPages = 1;
+            } else {
+                $alerteFrequence = "Aucune donnée disponible pour effectuer l'agrégation à la fréquence choisie.";
+            }
         }
 
-        // 3. PRÉPARATION CHART & TABLEAU (ALGORITHME PIVOT O(n))
+        // ------------------------------------------------------------
+        // 3. CONSTRUCTION DU TABLEAU CROISÉ ET DU GRAPHIQUE
+        // ------------------------------------------------------------
         $chartLabels = [];
         $chartSeriesTemp = [];
         $entetesSousIndicateurs = [];
         $tableauCroise = [];
 
         foreach ($valeurs as $val) {
-            // On accède via les clés du tableau (défines dans le Repository select AS ...)
             $periodeLabel = $val['periode_libelle'] ?? 'N/A';
-            $nomCol = $val['sous_ind_libelle'] ?? $val['ind_libelle'];
-            $vNum = (float)$val['valeur'];
+            $nomCol = $val['sous_ind_libelle'] ?? $val['ind_libelle'] ?? 'Valeur';
+            
+            // Arrondi propre pour l'affichage (surtout important en cas de Moyenne / AVG)
+            $vNum = round((float)($val['valeur'] ?? 0), 2);
 
-            // Construction du tableau croisé
             if (!isset($tableauCroise[$periodeLabel])) {
                 $tableauCroise[$periodeLabel] = [];
                 $chartLabels[] = $periodeLabel; // On garde l'ordre chronologique
             }
             $tableauCroise[$periodeLabel][$nomCol] = $vNum;
 
-            // Collecte des colonnes uniques
-            if (!isset($entetesSousIndicateurs[$nomCol])) {
-                $entetesSousIndicateurs[$nomCol] = true;
+            if (!in_array($nomCol, $entetesSousIndicateurs)) {
+                $entetesSousIndicateurs[] = $nomCol;
             }
 
-            // Préparation graphique
             $chartSeriesTemp[$nomCol][$periodeLabel] = $vNum;
         }
-        
-        $entetesSousIndicateurs = array_keys($entetesSousIndicateurs);
 
-        // 4. FINALISATION DES SÉRIES (Remplissage des trous par des 0)
         $chartSeries = [];
         foreach ($chartSeriesTemp as $nom => $points) {
             $data = [];
@@ -125,6 +167,11 @@ class StatistiqueController extends AbstractController
                 $data[] = $points[$label] ?? 0;
             }
             $chartSeries[] = ['name' => $nom, 'data' => $data];
+        }
+
+        // Message d'alerte si aucune donnée du tout
+        if (empty($valeurs) && !isset($alerteFrequence)) {
+            $alerteFrequence = "Aucune donnée trouvée pour cette fréquence et ces filtres.";
         }
 
         return $this->render('statistique/index.html.twig', [
@@ -138,14 +185,13 @@ class StatistiqueController extends AbstractController
             'queryDateFin'    => $idFin,
             'chartLabels'     => json_encode($chartLabels),
             'chartSeries'     => json_encode($chartSeries),
-            'alerteFrequence' => $alerteFrequence,
+            'alerteFrequence' => $alerteFrequence ?? null,
             'entetesSousIndicateurs' => $entetesSousIndicateurs,
             'tableauCroise'   => $tableauCroise,
-                // ... vos variables habituelles ...
-            'currentPage' => $page,
-            'limit' => $limit,
-            'valeurs' => $valeurs,
-            'totalPages' => $totalPages,
+            'notices'         => $notices,
+            'currentPage'     => $page,
+            'limit'           => $limit,
+            'totalPages'      => $totalPages,
         ]);
     }
 
@@ -154,17 +200,23 @@ class StatistiqueController extends AbstractController
     #[Route('/api/indicateurs/{domaineId}/{frequence}', name: 'api_get_indicateurs_par_frequence')]
     public function getIndicateursParFrequence(int $domaineId, string $frequence, IndicateurRepository $repo): JsonResponse
     {
-        $data = $repo->createQueryBuilder('i')
-            ->select('DISTINCT i.id', 'i.libelle')
-            ->innerJoin('App\Entity\ValeurIndicateur', 'v', 'WITH', 'v.indicateur = i')
-            ->innerJoin('v.periode', 'p')
-            ->where('i.domaineEconomique = :domaineId')
-            ->andWhere('p.typePeriode = :frequence')
-            ->setParameter('domaineId', $domaineId)
-            ->setParameter('frequence', $frequence)
-            ->getQuery()->getArrayResult();
+        // Liste des fréquences pour lesquelles on autorise l'affichage même sans données brutes
+        $frequencesCalculables = ['Annuelle', 'Semestrielle', 'Trimestrielle'];
 
-        return new JsonResponse($data);
+        $qb = $repo->createQueryBuilder('i')
+            ->select('DISTINCT i.id', 'i.libelle')
+            ->where('i.domaineEconomique = :domaineId')
+            ->setParameter('domaineId', $domaineId);
+
+        // Si la fréquence n'est pas "calculable" (ex: Mensuelle), on garde votre logique stricte (innerJoin)
+        if (!in_array($frequence, $frequencesCalculables)) {
+            $qb->innerJoin('App\Entity\ValeurIndicateur', 'v', 'WITH', 'v.indicateur = i')
+            ->innerJoin('v.periode', 'p')
+            ->andWhere('p.typePeriode = :frequence')
+            ->setParameter('frequence', $frequence);
+        }
+
+        return new JsonResponse($qb->getQuery()->getArrayResult());
     }
 
     #[Route('/api/sous-indicateurs/{indicateurId}/{frequence}', name: 'api_get_sous_indicateurs')]
@@ -183,15 +235,21 @@ class StatistiqueController extends AbstractController
         return new JsonResponse($data);
     }
 
-        #[Route('/api/periodes/{indicateurId}/{frequence}', name: 'api_get_periodes')]
+    #[Route('/api/periodes/{indicateurId}/{frequence}', name: 'api_get_periodes')]
     public function getPeriodes(int $indicateurId, string $frequence, PeriodeRepository $repo, Request $request): JsonResponse
     {
         $anneeDebut = $request->query->getInt('annee_debut', 0);
         $anneeFin = $request->query->getInt('annee_fin', 0);
 
+        $frequencesCalculables = ['Annuelle', 'Semestrielle', 'Trimestrielle'];
+    
+        // Si on demande une agrégation, on cherche n'importe quelle période existante 
+        // pour cet indicateur afin d'en extraire les années disponibles.
+        $frequenceDeRecherche = in_array($frequence, $frequencesCalculables) ? null : $frequence;
+
         $periodes = $repo->findUsedByIndicateurAndFrequence(
             $indicateurId, 
-            $frequence, 
+            $frequenceDeRecherche, // Si null, le repo doit renvoyer toutes les fréquences
             $anneeDebut > 0 ? $anneeDebut : null, 
             $anneeFin > 0 ? $anneeFin : null
         );
@@ -201,13 +259,10 @@ class StatistiqueController extends AbstractController
         foreach ($periodes as $p) {
             $annee = $p['annee'];
             
-            // Si l'année est null, on l'extrait de dateDebut (qui est un objet DateTime)
             if ($annee === null && isset($p['dateDebut'])) {
-                // Si dateDebut est déjà un objet DateTime
                 if ($p['dateDebut'] instanceof \DateTimeInterface) {
                     $annee = $p['dateDebut']->format('Y');
                 } 
-                // Si c'est déjà converti en tableau par getArrayResult
                 elseif (is_array($p['dateDebut']) && isset($p['dateDebut']['date'])) {
                     $annee = substr($p['dateDebut']['date'], 0, 4);
                 }
@@ -216,7 +271,7 @@ class StatistiqueController extends AbstractController
             $dataClean[] = [
                 'id' => $p['id'],
                 'libelle' => $p['libelle'],
-                'annee' => $annee // Ici, on envoie l'année corrigée !
+                'annee' => $annee
             ];
         }
 

@@ -124,6 +124,19 @@
                 </div>
             </form>
 
+            {# index.html.twig #}
+
+                {% if notices is defined and notices is not empty %}
+                    <div class="p-3 mb-4 text-sm text-blue-800 border border-blue-200 rounded-lg bg-blue-50 italic">
+                        <strong>Note d'analyse :</strong> Certaines valeurs sont agrégées dynamiquement à partir des données disponibles :
+                        <ul class="mt-1 ml-4 list-disc">
+                            {% for periode, msg in notices %}
+                                <li>{{ periode }} : {{ msg }}</li>
+                            {% endfor %}
+                        </ul>
+                    </div>
+                {% endif %}
+
             {# --- AFFICHAGE DES RÉSULTATS --- #}
             {% if valeurs is not empty %}
                 <div class="mt-12 space-y-8">

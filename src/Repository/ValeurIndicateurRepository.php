@@ -163,4 +163,46 @@ class ValeurIndicateurRepository extends ServiceEntityRepository
             ->getQuery()
             ->getResult();
     }
+
+    // ValeurIndicateurRepository.php
+    // une fonction qui calcule les autres périodes à base de celles qui sont déjç disponibles dans le base de données
+        public function findAggregatedData($domaine, $indicateurs, $frequenceCible, $anneeDebut, $anneeFin, $typeCalcul = 'SUM')
+        {
+            $qb = $this->createQueryBuilder('v');
+
+            // Définition de la "Période Virtuelle" selon la cible choisie par l'user
+            $formuleLabel = match ($frequenceCible) {
+                'Annuelle' => "YEAR(p.dateDebut)",
+                'Semestrielle' => "CONCAT(YEAR(p.dateDebut), ' - Semestre ', IF(MONTH(p.dateDebut) <= 6, '1', '2'))",
+                'Trimestrielle' => "CONCAT(YEAR(p.dateDebut), ' - Trimestre ', QUARTER(p.dateDebut))",
+                default => "p.libelle"
+            };
+
+            $qb->select('i.libelle AS ind_libelle', 'si.libelle AS sous_ind_libelle')
+            ->addSelect("$formuleLabel AS periode_libelle")
+            ->addSelect("$typeCalcul(v.valeur) AS valeur") // SUM ou AVG
+            ->addSelect('COUNT(v.id) AS nb_present') // Pour savoir s'il en manque
+            ->addSelect('GROUP_CONCAT(p.libelle SEPARATOR ", ") AS liste_periodes')
+            ->join('v.indicateur', 'i')
+            ->leftJoin('v.sousIndicateur', 'si')
+            ->join('v.periode', 'p')
+            ->where('i.domaineEconomique = :domaine')
+            ->andWhere('i.id IN (:inds)')
+            ->setParameter('domaine', $domaine)
+            ->setParameter('inds', $indicateurs);
+
+            // Filtre sur les années (via l'extraction de la date)
+            if ($anneeDebut) $qb->andWhere('YEAR(p.dateDebut) >= :start')->setParameter('start', $anneeDebut);
+            if ($anneeFin) $qb->andWhere('YEAR(p.dateDebut) <= :end')->setParameter('end', $anneeFin);
+
+            return $qb->groupBy("i.id, si.id, periode_libelle")
+                    ->orderBy('p.dateDebut', 'ASC')
+                    ->getQuery()->getArrayResult();
+        }
+
+
+
+
+
+
 }

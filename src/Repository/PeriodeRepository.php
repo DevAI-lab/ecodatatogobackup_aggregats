@@ -62,7 +62,7 @@ class PeriodeRepository extends ServiceEntityRepository
   /**
      * MÉTHODE MISE À JOUR : Gère les plages d'années optionnelles et le tri croissant
      */
-    public function findUsedByIndicateurAndFrequence(
+    /**public function findUsedByIndicateurAndFrequence(
         int $indicateurId, 
         string $frequence, 
         ?int $anneeDebut = null, 
@@ -93,26 +93,83 @@ class PeriodeRepository extends ServiceEntityRepository
             ->distinct()
             ->getQuery()
             ->getArrayResult();
-    }
+    }*/
 
+    // src/Repository/PeriodeRepository.php
+
+        public function findUsedByIndicateurAndFrequence(
+            int $indicateurId, 
+            ?string $frequence = null, // AJOUT DU ? pour accepter null
+            ?int $anneeDebut = null, 
+            ?int $anneeFin = null
+        ) {
+            $qb = $this->createQueryBuilder('p')
+                ->select('p.id', 'p.libelle', 'p.annee', 'p.dateDebut')
+                ->innerJoin('p.valeurIndicateurs', 'v')
+                ->where('v.indicateur = :indId')
+                ->setParameter('indId', $indicateurId);
+
+            // MODIFICATION : On n'applique le filtre de fréquence que s'il est fourni
+            if ($frequence !== null) {
+                $qb->andWhere('p.typePeriode = :freq')
+                ->setParameter('freq', $frequence);
+            }
+
+            if ($anneeDebut) {
+                $qb->andWhere('p.annee >= :debut')
+                ->setParameter('debut', $anneeDebut);
+            }
+
+            if ($anneeFin) {
+                $qb->andWhere('p.annee <= :fin')
+                ->setParameter('fin', $anneeFin);
+            }
+
+            // On utilise DISTINCT pour ne pas avoir 12 fois la même année 
+            // si on récupère des données mensuelles pour peupler un filtre annuel
+            return $qb->orderBy('p.dateDebut', 'ASC')
+                ->addOrderBy('p.annee', 'ASC') 
+                ->distinct()
+                ->getQuery()
+                ->getArrayResult();
+        }
+
+
+        /**public function findPeriodesByAnneeRange(int $indicateurId, string $frequence, int $anneeDebut, int $anneeFin)
+    {
+        return $this->createQueryBuilder('p')
+            ->innerJoin('App\Entity\ValeurIndicateur', 'v', 'WITH', 'v.periode = p')
+            ->where('v.indicateur = :indId')
+            ->andWhere('p.typePeriode = :freq')
+            // On filtre par l'année extraite de la date de référence
+            ->andWhere('YEAR(p.date_reference) >= :debut')
+            ->andWhere('YEAR(p.date_reference) <= :fin')
+            ->setParameter('indId', $indicateurId)
+            ->setParameter('freq', $frequence)
+            ->setParameter('debut', $anneeDebut)
+            ->setParameter('fin', $anneeFin)
+            ->orderBy('p.date_reference', 'ASC')
+            ->distinct()
+            ->getQuery()
+            ->getResult();
+    }*/
 
     public function findPeriodesByAnneeRange(int $indicateurId, string $frequence, int $anneeDebut, int $anneeFin)
-{
-    return $this->createQueryBuilder('p')
-        ->innerJoin('App\Entity\ValeurIndicateur', 'v', 'WITH', 'v.periode = p')
-        ->where('v.indicateur = :indId')
-        ->andWhere('p.typePeriode = :freq')
-        // On filtre par l'année extraite de la date de référence
-        ->andWhere('YEAR(p.date_reference) >= :debut')
-        ->andWhere('YEAR(p.date_reference) <= :fin')
-        ->setParameter('indId', $indicateurId)
-        ->setParameter('freq', $frequence)
-        ->setParameter('debut', $anneeDebut)
-        ->setParameter('fin', $anneeFin)
-        ->orderBy('p.date_reference', 'ASC')
-        ->distinct()
-        ->getQuery()
-        ->getResult();
-}
-
+    {
+        return $this->createQueryBuilder('p')
+            ->innerJoin('v.periode', 'p') // Correction jointure
+            ->innerJoin('p.valeurIndicateurs', 'v') 
+            ->where('v.indicateur = :indId')
+            ->andWhere('p.typePeriode = :freq')
+            ->andWhere('YEAR(p.dateDebut) >= :debut') // dateDebut au lieu de date_reference
+            ->andWhere('YEAR(p.dateDebut) <= :fin')   // dateDebut au lieu de date_reference
+            ->setParameter('indId', $indicateurId)
+            ->setParameter('freq', $frequence)
+            ->setParameter('debut', $anneeDebut)
+            ->setParameter('fin', $anneeFin)
+            ->orderBy('p.dateDebut', 'ASC') // dateDebut au lieu de date_reference
+            ->distinct()
+            ->getQuery()
+            ->getResult();
+    }
 }
