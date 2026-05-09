@@ -166,7 +166,15 @@ class ValeurIndicateurRepository extends ServiceEntityRepository
 
     // ValeurIndicateurRepository.php
     // une fonction qui calcule les autres périodes à base de celles qui sont déjç disponibles dans le base de données
-        public function findAggregatedData($domaine, $indicateurs, $frequenceCible, $anneeDebut, $anneeFin, $typeCalcul = 'SUM')
+        /*public function findAggregatedData(
+            $domaine, 
+            $indicateurs, 
+            $frequenceCible, 
+            $anneeDebut, 
+            $anneeFin, 
+            $sousIndicateurs = [], // Ajout du paramètre à la 6ème place
+            $typeCalcul = 'SUM'
+            )
         {
             $qb = $this->createQueryBuilder('v');
 
@@ -191,14 +199,94 @@ class ValeurIndicateurRepository extends ServiceEntityRepository
             ->setParameter('domaine', $domaine)
             ->setParameter('inds', $indicateurs);
 
+                    // Prise en compte dynamique des sous-indicateurs s'ils sont sélectionnés
+            if (!empty($sousIndicateurs)) {
+                $qb->andWhere('si.id IN (:sousInds)')
+                ->setParameter('sousInds', $sousIndicateurs);
+            }
+
             // Filtre sur les années (via l'extraction de la date)
             if ($anneeDebut) $qb->andWhere('YEAR(p.dateDebut) >= :start')->setParameter('start', $anneeDebut);
             if ($anneeFin) $qb->andWhere('YEAR(p.dateDebut) <= :end')->setParameter('end', $anneeFin);
 
             return $qb->groupBy("i.id, si.id, periode_libelle")
                     ->orderBy('p.dateDebut', 'ASC')
-                    ->getQuery()->getArrayResult();
+                    ->getQuery()
+                    ->getArrayResult();
+        }*/
+    
+    /**
+     * Identifie les types de périodes (Mensuelle, Trimestrielle...) contenant des données pour ces indicateurs
+     */
+    public function findAvailableFrequenciesForIndicateurs(array $indicateurIds): array
+    {
+        $results = $this->createQueryBuilder('v')
+            ->select('DISTINCT p.typePeriode')
+            ->join('v.periode', 'p')
+            ->where('v.indicateur IN (:ids)')
+            ->setParameter('ids', $indicateurIds)
+            ->getQuery()
+            ->getScalarResult();
+            
+        return array_column($results, 'typePeriode');
+    }
+
+    /**
+     * Effectue le calcul d'agrégation à la volée
+     */
+    public function findAggregatedData(
+        $domaine, 
+        $indicateurs, 
+        $frequenceCible, 
+        $anneeDebut, 
+        $anneeFin, 
+        $sousIndicateurs = [], 
+        $typeCalcul = 'SUM',
+        $frequenceSource = null // Reçoit la fréquence source à agréger
+    ) {
+        $qb = $this->createQueryBuilder('v');
+
+        // Note : Utilisation d'un système de repli si la fonction QUARTER() n'est pas installée
+        $formuleLabel = match ($frequenceCible) {
+            'Annuelle' => "YEAR(p.dateDebut)",
+            'Semestrielle' => "CONCAT(YEAR(p.dateDebut), ' - Semestre ', IF(MONTH(p.dateDebut) <= 6, '1', '2'))",
+            'Trimestrielle' => "CONCAT(YEAR(p.dateDebut), ' - Trimestre ', IF(MONTH(p.dateDebut) <= 3, '1', IF(MONTH(p.dateDebut) <= 6, '2', IF(MONTH(p.dateDebut) <= 9, '3', '4'))))",
+            default => "p.libelle"
+        };
+
+        $qb->select('i.libelle AS ind_libelle', 'si.libelle AS sous_ind_libelle')
+           ->addSelect("$formuleLabel AS periode_libelle")
+           ->addSelect("$typeCalcul(v.valeur) AS valeur") 
+           ->addSelect('COUNT(v.id) AS nb_present') 
+           ->addSelect("GROUP_CONCAT(p.libelle SEPARATOR ', ') AS liste_periodes")
+           ->join('v.indicateur', 'i')
+           ->leftJoin('v.sousIndicateur', 'si')
+           ->join('v.periode', 'p')
+           ->where('i.domaineEconomique = :domaine')
+           ->andWhere('i.id IN (:inds)')
+           ->setParameter('domaine', $domaine)
+           ->setParameter('inds', $indicateurs);
+
+        // Filtre essentiel pour ne cibler que les données de la fréquence source retenue
+        if ($frequenceSource !== null) {
+            $qb->andWhere('p.typePeriode = :freqSource')
+               ->setParameter('freqSource', $frequenceSource);
         }
+
+        if (!empty($sousIndicateurs)) {
+            $qb->andWhere('si.id IN (:sousInds)')
+               ->setParameter('sousInds', $sousIndicateurs);
+        }
+
+        if ($anneeDebut) $qb->andWhere('YEAR(p.dateDebut) >= :start')->setParameter('start', $anneeDebut);
+        if ($anneeFin) $qb->andWhere('YEAR(p.dateDebut) <= :end')->setParameter('end', $anneeFin);
+
+        // Utilisation de MIN(p.dateDebut) pour contourner le SQL Strict Mode du GROUP BY
+        return $qb->groupBy("i.id, si.id, periode_libelle")
+                  ->orderBy('MIN(p.dateDebut)', 'ASC')
+                  ->getQuery()
+                  ->getArrayResult();
+    }
 
 
 

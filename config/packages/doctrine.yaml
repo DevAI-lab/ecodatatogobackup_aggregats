@@ -20,14 +20,15 @@ doctrine:
                         prefix: 'App\Entity'
                         alias: App
                 
-                # Vos fonctions manuelles
+                # Vos fonctions manuelles réorganisées proprement
                 dql:
                     string_functions:
+                        IF: App\Doctrine\Functions\IfElse
+                        GROUP_CONCAT: App\Doctrine\Functions\GroupConcat
+                    datetime_functions:
                         YEAR: App\Doctrine\Functions\Year
                         MONTH: App\Doctrine\Functions\Month
                         QUARTER: App\Doctrine\Functions\Quarter
-                        IF: App\Doctrine\Functions\IfElse
-                        GROUP_CONCAT: App\Doctrine\Functions\GroupConcat
 
 when@test:
     doctrine:

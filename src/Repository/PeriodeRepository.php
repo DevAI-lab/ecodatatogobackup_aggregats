@@ -157,7 +157,7 @@ class PeriodeRepository extends ServiceEntityRepository
     public function findPeriodesByAnneeRange(int $indicateurId, string $frequence, int $anneeDebut, int $anneeFin)
     {
         return $this->createQueryBuilder('p')
-            ->innerJoin('v.periode', 'p') // Correction jointure
+            //->innerJoin('v.periode', 'p') // Correction jointure
             ->innerJoin('p.valeurIndicateurs', 'v') 
             ->where('v.indicateur = :indId')
             ->andWhere('p.typePeriode = :freq')
@@ -172,4 +172,6 @@ class PeriodeRepository extends ServiceEntityRepository
             ->getQuery()
             ->getResult();
     }
+
+
 }

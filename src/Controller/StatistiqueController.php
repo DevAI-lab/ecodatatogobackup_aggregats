@@ -85,51 +85,80 @@ class StatistiqueController extends AbstractController
         // ------------------------------------------------------------
         // 2. SI AUCUN RÉSULTAT MAIS FRÉQUENCE SUPÉRIEURE -> AGRÉGATION
         // ------------------------------------------------------------
+// ------------------------------------------------------------
+        // 2. SI AUCUN RÉSULTAT MAIS FRÉQUENCE SUPÉRIEURE -> AGRÉGATION
+        // ------------------------------------------------------------
         $frequencesAgregeables = ['Annuelle', 'Semestrielle', 'Trimestrielle'];
-        // Note: Assurez-vous que vos valeurs de fréquence sont en majuscules si votre BDD l'est
 
-        if (empty($valeurs) && in_array(strtoupper($selectedFreq), $frequencesAgregeables) && !empty($selectedInds)) {
+        // CORRECTION : Plus de strtoupper car la casse est uniformisée
+        if (empty($valeurs) && in_array($selectedFreq, $frequencesAgregeables) && !empty($selectedInds)) {
             
             // Déterminer le type de calcul (SOMME ou MOYENNE)
-            $typeCalcul = 'SUM'; // par défaut
-            
-            // Heuristique automatique : on vérifie les mots-clés dans les indicateurs sélectionnés
+            $typeCalcul = 'SUM'; 
             foreach ($selectedInds as $idInd) {
                 $ind = $indRepo->find($idInd);
                 if ($ind && preg_match('/taux|prix|pourcentage|indice|moyenne/i', $ind->getLibelle())) {
-                    $typeCalcul = 'AVG'; // On bascule en moyenne !
+                    $typeCalcul = 'AVG'; 
                     break;
                 }
             }
 
-            $valeursAggregees = $repo->findAggregatedData(
-                $domaine,
-                $selectedInds,
-                strtoupper($selectedFreq),
-                $anneeDebut,
-                $anneeFin,
-                // $selectedSousInds, // Si votre repository l'accepte, sinon enlevez cette ligne
-                $typeCalcul
-            );
-
-            if (!empty($valeursAggregees)) {
-                $valeurs = $valeursAggregees;
-                
-                // Génération des notices pour l'utilisateur
-                foreach ($valeurs as &$v) {
-                    if ($v['nb_present'] > 0) {
-                        $notices[$v['periode_libelle']] = sprintf(
-                            "Valeur calculée (%s) à partir des périodes : %s",
-                            ($typeCalcul === 'SUM' ? 'Somme' : 'Moyenne'),
-                            $v['liste_periodes']
-                        );
+            // Sécurité SaaS : On détecte quelle fréquence source contient réellement des données
+            $frequencesDisponibles = $repo->findAvailableFrequenciesForIndicateurs($selectedInds);
+            
+            // Détermination de la meilleure fréquence source à agréger
+            $frequenceSource = null;
+            $priorites = [
+                'Annuelle' => ['Semestrielle', 'Trimestrielle', 'Mensuelle'],
+                'Semestrielle' => ['Trimestrielle', 'Mensuelle'],
+                'Trimestrielle' => ['Mensuelle']
+            ];
+            
+            if (isset($priorites[$selectedFreq])) {
+                foreach ($priorites[$selectedFreq] as $freq) {
+                    if (in_array($freq, $frequencesDisponibles)) {
+                        $frequenceSource = $freq;
+                        break;
                     }
                 }
-                // On suppose qu'une fois agrégées, les données tiennent sur une page
-                $totalPages = 1;
-            } else {
-                $alerteFrequence = "Aucune donnée disponible pour effectuer l'agrégation à la fréquence choisie.";
             }
+
+            // On ne lance l'agrégation que si on a trouvé des données sources compatibles
+            if ($frequenceSource !== null) {
+                $valeursAggregees = $repo->findAggregatedData(
+                    $domaine,
+                    $selectedInds,
+                    $selectedFreq, 
+                    $anneeDebut,
+                    $anneeFin,
+                    $selectedSousInds, 
+                    $typeCalcul,
+                    $frequenceSource // On passe la fréquence source identifiée
+                );
+
+                if (!empty($valeursAggregees)) {
+                    $valeurs = $valeursAggregees;
+                    
+                    // Génération des notices d'information
+                    foreach ($valeurs as &$v) {
+                        if ($v['nb_present'] > 0) {
+                            $notices[$v['periode_libelle']] = sprintf(
+                                "Valeur calculée (%s) à partir des périodes %s : %s",
+                                ($typeCalcul === 'SUM' ? 'Somme' : 'Moyenne'),
+                                strtolower($frequenceSource) . 's',
+                                $v['liste_periodes']
+                            );
+                        }
+                    }
+                    $totalPages = 1;
+                } else {
+                    $alerteFrequence = "Aucune donnée disponible pour effectuer l'agrégation.";
+                }
+            } else {
+                $alerteFrequence = "Aucune donnée de granularité inférieure (Mensuelle/Trimestrielle) n'a été trouvée pour calculer la fréquence " . $selectedFreq . ".";
+            }
+
+            $isAggregated = true;
         }
 
         // ------------------------------------------------------------
