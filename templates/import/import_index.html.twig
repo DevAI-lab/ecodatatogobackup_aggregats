@@ -16,7 +16,7 @@
         <h1 class="text-3xl font-black text-gray-800 tracking-tighter"> IMPORTATION DES DONNÉES</h1>
         <p class="text-gray-500 italic">Configurez ici votre périmètre avant d'importer vos fichiers.</p>
     </div>
-
+  
     <div class="grid grid-cols-1 md:grid-cols-3 gap-8">
         
         {# --- ÉTAPE 1 : CONFIGURATION --- #}
@@ -317,6 +317,9 @@
         document.querySelector('#btn-lancer-import').addEventListener('click', async () => {
             if(!fileInput.files[0]) return alert("Sélectionnez un fichier.");
             
+            // 🟢 AJOUTEZ CETTE LIGNE DE SÉCURITÉ POUR LE CHECKING :
+            console.log("ID de l'indicateur détecté par le JS :", indicateurSelect.value);
+
             const formData = new FormData();
             formData.append('file', fileInput.files[0]);
             formData.append('indicateurId', indicateurSelect.value);
@@ -392,7 +395,7 @@
         let headers = ['Période', 'Statut', ...Object.keys(data.lignes[0].valeurs)];
         headers.forEach((h, idx) => {
             const minWidth = idx === 0 ? 'min-w-[120px]' : 'min-w-[180px]';
-            headerRow.innerHTML += `<th class="p-4 text-xs font-black uppercase text-gray-500 border-b ${minWidth}">${h}</th>`;
+            headerRow.innerHTML += `<th class="p-4 text-xs font-white uppercase text-white-500 border-b ${minWidth}">${h}</th>`;
         });
 
         let newItems = 0, updateItems = 0;

@@ -16,10 +16,6 @@
                 <td>{{ user.email }}</td>
             </tr>
             <tr>
-                <th>Roles</th>
-                <td>{{ user.roles ? user.roles|json_encode : '' }}</td>
-            </tr>
-            <tr>
                 <th>Password</th>
                 <td>{{ user.password }}</td>
             </tr>
@@ -35,6 +31,12 @@
                 <th>IsActive</th>
                 <td>{{ user.isActive ? 'Yes' : 'No' }}</td>
             </tr>
+
+             <tr>
+                <th>Roles</th>
+                <td>{{ user.roles ? user.roles|json_encode : '' }}</td>
+            </tr>
+            
         </tbody>
     </table>
 

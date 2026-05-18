@@ -60,7 +60,7 @@ final class UserController extends AbstractController
             
             // 4. ENVOI DU MAIL
             $email = (new TemplatedEmail())
-                ->from(new Address('ton_email@gmail.com', 'Mémo World Admin'))
+                ->from(new Address('glorymailtete@gmail.com', 'ECODATATOGO'))
                 ->to($user->getEmail())
                 ->subject('Activation de votre compte Mémo World')
                 ->htmlTemplate('emails/activation.html.twig')

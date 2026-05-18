@@ -1,52 +1,113 @@
 {% extends 'base.html.twig' %}
 
+{% block title %}Accueil - Mémo World{% endblock %}
+
 {% block body %}
-<div class="container mx-auto px-4 py-10 space-y-16">
+<style>
+    .bg-navy { background-color: #000080; }
+    .text-navy { color: #000080; }
+    .border-navy { border-color: #000080; }
+    .hover-navy:hover { background-color: #000066; }
+</style>
+
+<div class="min-h-screen bg-white">
     
-    {# --- SECTION MOT DU DIRECTEUR --- #}
-    <section class="flex flex-col md:flex-row items-center gap-10 bg-blue-900 text-white p-10 rounded-[3rem] shadow-2xl">
-        <div class="w-40 h-40 rounded-full border-4 border-blue-400 overflow-hidden flex-shrink-0">
-            <img src="{{ asset('images/directeur.jpg') }}" alt="Directeur" class="w-full h-full object-cover">
-        </div>
-        <div class="space-y-4">
-            <h2 class="text-3xl font-black tracking-tighter italic">"Le mot du Directeur"</h2>
-            <p class="text-blue-100 leading-relaxed text-lg">
-                « ECODATATOGO est notre boussole stratégique. En centralisant nos indicateurs, nous transformons 
-                la donnée brute en intelligence économique pour l'émergence de nos territoires. »
-            </p>
-            <p class="font-bold text-blue-400">— Nom du Directeur, Direction Administrative</p>
-        </div>
-    </section>
-
-    {# --- SECTION ACTUALITÉS / ANNONCES --- #}
-    <section class="space-y-8">
-        <div class="flex justify-between items-end">
-            <div>
-                <h3 class="text-4xl font-black text-gray-900 tracking-tighter">DERNIÈRES TENDANCES</h3>
-                <p class="text-gray-500 italic">Activités récentes et notes de conjoncture.</p>
+    {# --- EN-TÊTE : LOGOS ET BIENVENUE --- #}
+    <header class="bg-navy text-white py-10 shadow-lg">
+        <div class="container mx-auto px-6 flex flex-col md:flex-row items-center justify-between">
+            <div class="flex items-center space-x-6">
+                <img src="{{ asset('images/logo_ministere.png') }}" alt="Logo Ministère" class="h-24 bg-white p-2 rounded-lg">
+                <div>
+                    <h1 class="text-3xl font-black tracking-tighter">MINISTÈRE DE L'ÉCONOMIE</h1>
+                    <p class="text-blue-200 text-sm font-bold uppercase tracking-widest">République Togolaise</p>
+                </div>
             </div>
-            {% if is_granted('ROLE_ADMIN') %}
-                <a href="{{ path('admin_annonce_new') }}" class="bg-gray-100 hover:bg-gray-200 text-gray-700 px-6 py-2 rounded-full text-sm font-bold transition-all">
-                    + Gérer les annonces
-                </a>
-            {% endif %}
+            <div class="mt-6 md:mt-0 text-center md:text-right">
+                <h2 class="text-5xl font-black tracking-tighter mb-2">ECODATATOGO</h2>
+                <p class="text-lg text-blue-100 italic">"L'intelligence économique au service de l'émergence"</p>
+            </div>
+        </div>
+    </header>
+
+    <div class="container mx-auto px-6 py-12 space-y-20">
+
+        {# --- SECTION 1 : LES MOTS OFFICIELS --- #}
+        <section class="grid grid-cols-1 md:grid-cols-2 gap-12">
+            <div class="relative p-8 bg-gray-50 rounded-3xl border border-gray-200 shadow-sm">
+                <div class="absolute -top-4 left-8 bg-navy text-white px-4 py-1 rounded-full text-xs font-bold uppercase">Le Mot du Ministre</div>
+                <p class="text-gray-700 italic leading-relaxed pt-4">
+                    « La transformation numérique de notre administration économique est une priorité. Mémo World est l'outil qui permet de donner du sens à nos indicateurs pour mieux piloter l'avenir. »
+                </p>
+                <p class="mt-4 font-black text-navy">— Son Excellence, Ministre de l'Économie</p>
+            </div>
+
+            <div class="relative p-8 bg-gray-50 rounded-3xl border border-gray-200 shadow-sm">
+                <div class="absolute -top-4 left-8 bg-navy text-white px-4 py-1 rounded-full text-xs font-bold uppercase">Le Mot du Directeur</div>
+                <p class="text-gray-700 italic leading-relaxed pt-4">
+                    « Notre structure s'engage à garantir la fiabilité et la disponibilité des données. Ce portail facilite l'analyse conjoncturelle pour tous les acteurs de la direction. »
+                </p>
+                <p class="mt-4 font-black text-navy">— Le Directeur de la Structure</p>
+            </div>
+        </section>
+
+        {# --- SECTION 2 : GLOSSAIRE ÉCONOMIQUE --- #}
+        <section class="space-y-8 text-center">
+            <h3 class="text-2xl font-black text-navy uppercase tracking-widest">Comprendre les Concepts</h3>
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
+                <div class="p-6 border-2 border-navy rounded-2xl hover:bg-navy hover:text-white transition-all group">
+                    <h4 class="font-black mb-3">L'Économie</h4>
+                    <p class="text-sm opacity-80">Science qui étudie la production, la répartition et la consommation des richesses.</p>
+                </div>
+                <div class="p-6 border-2 border-navy rounded-2xl hover:bg-navy hover:text-white transition-all group">
+                    <h4 class="font-black mb-3">Conjoncture</h4>
+                    <p class="text-sm opacity-80">Analyse de la situation économique à court terme pour anticiper les retournements.</p>
+                </div>
+                <div class="p-6 border-2 border-navy rounded-2xl hover:bg-navy hover:text-white transition-all group">
+                    <h4 class="font-black mb-3">Prévision</h4>
+                    <p class="text-sm opacity-80">Estimation de l'évolution future des indicateurs basée sur des modèles statistiques.</p>
+                </div>
+                <div class="p-6 border-2 border-navy rounded-2xl hover:bg-navy hover:text-white transition-all group">
+                    <h4 class="font-black mb-3">Données Économiques</h4>
+                    <p class="text-sm opacity-80">Informations brutes (PIB, Inflation, etc.) organisées pour permettre une lecture claire.</p>
+                </div>
+            </div>
+        </section>
+
+        {# --- SECTION 3 : MINI TABLEAU DE BORD (DOMAINES) --- #}
+        <section class="bg-gray-50 p-10 rounded-[3rem] border border-gray-100">
+            <h3 class="text-xl font-bold text-gray-800 mb-8 text-center uppercase tracking-tighter">Aperçu du périmètre économique</h3>
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-12">
+                <div class="text-center space-y-3">
+                    <div class="text-4xl font-black text-navy">78%</div>
+                    <p class="text-xs font-bold text-gray-500 uppercase">Commerce Extérieur</p>
+                    <div class="w-full bg-gray-200 h-2 rounded-full overflow-hidden">
+                        <div class="bg-navy h-full" style="width: 78%"></div>
+                    </div>
+                </div>
+                <div class="text-center space-y-3">
+                    <div class="text-4xl font-black text-navy">92%</div>
+                    <p class="text-xs font-bold text-gray-500 uppercase">Éducation</p>
+                    <div class="w-full bg-gray-200 h-2 rounded-full overflow-hidden">
+                        <div class="bg-navy h-full" style="width: 92%"></div>
+                    </div>
+                </div>
+                <div class="text-center space-y-3">
+                    <div class="text-4xl font-black text-navy">65%</div>
+                    <p class="text-xs font-bold text-gray-500 uppercase">Agriculture</p>
+                    <div class="w-full bg-gray-200 h-2 rounded-full overflow-hidden">
+                        <div class="bg-navy h-full" style="width: 65%"></div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        {# --- ACTION FINALE : REDIRECTION --- #}
+        <div class="flex justify-center pb-10">
+            <a href="{{ path('app_statistiques') }}" class="bg-navy text-white px-12 py-5 rounded-full text-xl font-black hover:scale-105 hover-navy shadow-2xl transition-all">
+                VOIR LES DONNÉES ÉCONOMIQUES →
+            </a>
         </div>
 
-        <div class="grid grid-cols-1 md:grid-cols-3 gap-8">
-            {% for annonce in annonces %}
-                <article class="bg-white rounded-3xl shadow-sm border border-gray-100 overflow-hidden hover:shadow-xl transition-shadow group">
-                    <div class="h-48 overflow-hidden">
-                        <img src="{{ asset('uploads/annonces/' ~ annonce.image) }}" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500">
-                    </div>
-                    <div class="p-6 space-y-3">
-                        <span class="text-[10px] font-black uppercase tracking-widest text-blue-600">{{ annonce.datePublication|date('d M Y') }}</span>
-                        <h4 class="text-xl font-bold text-gray-800 leading-tight">{{ annonce.titre }}</h4>
-                        <p class="text-gray-500 text-sm line-clamp-3">{{ annonce.contenu }}</p>
-                    </div>
-                </article>
-            {% endfor %}
-        </div>
-    </section>
-
+    </div>
 </div>
 {% endblock %}
