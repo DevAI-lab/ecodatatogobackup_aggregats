@@ -1,113 +1,247 @@
 {% extends 'base.html.twig' %}
 
-{% block title %}Accueil - Mémo World{% endblock %}
+{% block title %}Portail ECODATATOGO - Accueil{% endblock %}
 
 {% block body %}
+<link rel="stylesheet" href="{{ asset('css/aos.css') }}">
+
 <style>
-    .bg-navy { background-color: #000080; }
-    .text-navy { color: #000080; }
-    .border-navy { border-color: #000080; }
-    .hover-navy:hover { background-color: #000066; }
+    :root {
+        --navy-blue: #000080;
+        --gold-light: #FFD700;
+    }
+    .bg-navy { background-color: var(--navy-blue); }
+    .text-navy { color: var(--navy-blue); }
+    .border-navy { border-color: var(--navy-blue); }
+    
+    /* Animation fluide au survol des cartes */
+    .hover-card {
+        transition: all 0.4s cubic-bezier(0.4, 0, 0.2, 1);
+    }
+    .hover-card:hover {
+        transform: translateY(-10px);
+        box-shadow: 0 20px 25px -5px rgba(0, 0, 128, 0.1), 0 10px 10px -5px rgba(0, 0, 128, 0.04);
+    }
 </style>
 
-<div class="min-h-screen bg-white">
+<div class="min-h-screen bg-slate-50 overflow-hidden">
     
-    {# --- EN-TÊTE : LOGOS ET BIENVENUE --- #}
-    <header class="bg-navy text-white py-10 shadow-lg">
-        <div class="container mx-auto px-6 flex flex-col md:flex-row items-center justify-between">
-            <div class="flex items-center space-x-6">
-                <img src="{{ asset('images/logo_ministere.png') }}" alt="Logo Ministère" class="h-24 bg-white p-2 rounded-lg">
-                <div>
-                    <h1 class="text-3xl font-black tracking-tighter">MINISTÈRE DE L'ÉCONOMIE</h1>
-                    <p class="text-blue-200 text-sm font-bold uppercase tracking-widest">République Togolaise</p>
+    {# --- HERO SECTION INTERACTIVE --- #}
+    <header class="relative bg-navy text-white py-24 px-6 overflow-hidden min-h-[60vh] flex items-center">
+        <div class="absolute inset-0 opacity-10 pointer-events-none">
+            <div class="absolute w-[500px] h-[500px] bg-white rounded-full -top-40 -right-40 blur-3xl animate-pulse"></div>
+            <div class="absolute w-[300px] h-[300px] bg-yellow-400 rounded-full -bottom-20 -left-20 blur-2xl"></div>
+        </div>
+
+        <div class="container mx-auto flex flex-col lg:flex-row items-center justify-between relative z-10 gap-12">
+            <div class="space-y-6 max-w-2xl" data-aos="fade-right" data-aos-duration="1000">
+                <div class="inline-flex items-center space-x-2 bg-white/10 px-4 py-1.5 rounded-full backdrop-blur-sm border border-white/20">
+                    <span class="w-2 h-2 bg-yellow-400 rounded-full animate-ping"></span>
+                    <span class="text-xs font-black tracking-widest uppercase text-yellow-300">Direction des Etudes et  Analyses Économiques</span>
+                </div>
+                <h1 class="text-4xl md:text-6xl font-black tracking-tight leading-none">
+                    Le Pilotage de la Conjoncture par <span class="text-yellow-400">la Donnée</span>.
+                </h1>
+                <p class="text-lg text-blue-100 leading-relaxed max-w-lg">
+                    Bienvenue sur <strong>ECODATATOGO</strong>, l'écosystème numérique de traitement, de centralisation et de visualisation des indicateurs macroéconomiques stratégiques.
+                </p>
+                <div class="pt-4">
+                    <a href="{{ path('app_statistiques') }}" class="inline-flex items-center bg-white text-blue-900 px-8 py-4 rounded-xl font-black shadow-xl hover:bg-yellow-400 hover:text-blue-900 transition-all duration-300 transform hover:scale-105 group">
+                        Accéder aux données économiques
+                        <svg class="w-5 h-5 ml-3 transform group-hover:translate-x-2 transition-transform" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14 5l7 7m0 0l-7 7m7-7H3"></path></svg>
+                    </a>
                 </div>
             </div>
-            <div class="mt-6 md:mt-0 text-center md:text-right">
-                <h2 class="text-5xl font-black tracking-tighter mb-2">ECODATATOGO</h2>
-                <p class="text-lg text-blue-100 italic">"L'intelligence économique au service de l'émergence"</p>
+            
+            <div class="w-72 h-72 md:w-96 md:h-96 relative" data-aos="zoom-in" data-aos-duration="1200" data-aos-delay="200">
+                <div class="absolute inset-0 bg-gradient-to-tr from-yellow-400 to-transparent rounded-full opacity-20 blur-xl animate-spin-slow"></div>
+                <img src="{{ asset('images/minitère_economie.jpg') }}" alt="Ministère de l'Économie" class="w-full h-full object-contain relative z-10 filter drop-shadow-2xl bg-white/90 p-8 rounded-[3rem]">
             </div>
         </div>
     </header>
 
-    <div class="container mx-auto px-6 py-12 space-y-20">
-
-        {# --- SECTION 1 : LES MOTS OFFICIELS --- #}
-        <section class="grid grid-cols-1 md:grid-cols-2 gap-12">
-            <div class="relative p-8 bg-gray-50 rounded-3xl border border-gray-200 shadow-sm">
-                <div class="absolute -top-4 left-8 bg-navy text-white px-4 py-1 rounded-full text-xs font-bold uppercase">Le Mot du Ministre</div>
-                <p class="text-gray-700 italic leading-relaxed pt-4">
-                    « La transformation numérique de notre administration économique est une priorité. Mémo World est l'outil qui permet de donner du sens à nos indicateurs pour mieux piloter l'avenir. »
-                </p>
-                <p class="mt-4 font-black text-navy">— Son Excellence, Ministre de l'Économie</p>
-            </div>
-
-            <div class="relative p-8 bg-gray-50 rounded-3xl border border-gray-200 shadow-sm">
-                <div class="absolute -top-4 left-8 bg-navy text-white px-4 py-1 rounded-full text-xs font-bold uppercase">Le Mot du Directeur</div>
-                <p class="text-gray-700 italic leading-relaxed pt-4">
-                    « Notre structure s'engage à garantir la fiabilité et la disponibilité des données. Ce portail facilite l'analyse conjoncturelle pour tous les acteurs de la direction. »
-                </p>
-                <p class="mt-4 font-black text-navy">— Le Directeur de la Structure</p>
-            </div>
-        </section>
-
-        {# --- SECTION 2 : GLOSSAIRE ÉCONOMIQUE --- #}
-        <section class="space-y-8 text-center">
-            <h3 class="text-2xl font-black text-navy uppercase tracking-widest">Comprendre les Concepts</h3>
-            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
-                <div class="p-6 border-2 border-navy rounded-2xl hover:bg-navy hover:text-white transition-all group">
-                    <h4 class="font-black mb-3">L'Économie</h4>
-                    <p class="text-sm opacity-80">Science qui étudie la production, la répartition et la consommation des richesses.</p>
-                </div>
-                <div class="p-6 border-2 border-navy rounded-2xl hover:bg-navy hover:text-white transition-all group">
-                    <h4 class="font-black mb-3">Conjoncture</h4>
-                    <p class="text-sm opacity-80">Analyse de la situation économique à court terme pour anticiper les retournements.</p>
-                </div>
-                <div class="p-6 border-2 border-navy rounded-2xl hover:bg-navy hover:text-white transition-all group">
-                    <h4 class="font-black mb-3">Prévision</h4>
-                    <p class="text-sm opacity-80">Estimation de l'évolution future des indicateurs basée sur des modèles statistiques.</p>
-                </div>
-                <div class="p-6 border-2 border-navy rounded-2xl hover:bg-navy hover:text-white transition-all group">
-                    <h4 class="font-black mb-3">Données Économiques</h4>
-                    <p class="text-sm opacity-80">Informations brutes (PIB, Inflation, etc.) organisées pour permettre une lecture claire.</p>
+    {# --- SECTION DES CHIFFRES CLÉS (COMPTEURS JS) --- #}
+   {# <section class="container mx-auto -mt-16 px-6 relative z-20">
+        <div class="grid grid-cols-1 md:grid-cols-4 gap-6">
+            <div class="bg-white p-6 rounded-3xl shadow-xl border border-gray-100 flex items-center space-x-4" data-aos="fade-up" data-aos-delay="100">
+                <div class="p-4 bg-blue-50 text-navy rounded-2xl font-black text-2xl">📊</div>
+                <div>
+                    <div class="text-3xl font-black text-gray-900 counter" data-target="150">0</div>
+                    <p class="text-xs text-gray-500 font-bold uppercase tracking-wider">Indicateurs Actifs</p>
                 </div>
             </div>
-        </section>
-
-        {# --- SECTION 3 : MINI TABLEAU DE BORD (DOMAINES) --- #}
-        <section class="bg-gray-50 p-10 rounded-[3rem] border border-gray-100">
-            <h3 class="text-xl font-bold text-gray-800 mb-8 text-center uppercase tracking-tighter">Aperçu du périmètre économique</h3>
-            <div class="grid grid-cols-1 md:grid-cols-3 gap-12">
-                <div class="text-center space-y-3">
-                    <div class="text-4xl font-black text-navy">78%</div>
-                    <p class="text-xs font-bold text-gray-500 uppercase">Commerce Extérieur</p>
-                    <div class="w-full bg-gray-200 h-2 rounded-full overflow-hidden">
-                        <div class="bg-navy h-full" style="width: 78%"></div>
-                    </div>
-                </div>
-                <div class="text-center space-y-3">
-                    <div class="text-4xl font-black text-navy">92%</div>
-                    <p class="text-xs font-bold text-gray-500 uppercase">Éducation</p>
-                    <div class="w-full bg-gray-200 h-2 rounded-full overflow-hidden">
-                        <div class="bg-navy h-full" style="width: 92%"></div>
-                    </div>
-                </div>
-                <div class="text-center space-y-3">
-                    <div class="text-4xl font-black text-navy">65%</div>
-                    <p class="text-xs font-bold text-gray-500 uppercase">Agriculture</p>
-                    <div class="w-full bg-gray-200 h-2 rounded-full overflow-hidden">
-                        <div class="bg-navy h-full" style="width: 65%"></div>
-                    </div>
+            <div class="bg-white p-6 rounded-3xl shadow-xl border border-gray-100 flex items-center space-x-4" data-aos="fade-up" data-aos-delay="200">
+                <div class="p-4 bg-yellow-50 text-yellow-600 rounded-2xl font-black text-2xl">📈</div>
+                <div>
+                    <div class="text-3xl font-black text-gray-900 counter" data-target="15">0</div>
+                    <p class="text-xs text-gray-500 font-bold uppercase tracking-wider">Domaines Stratégiques</p>
                 </div>
             </div>
-        </section>
+            <div class="bg-white p-6 rounded-3xl shadow-xl border border-gray-100 flex items-center space-x-4" data-aos="fade-up" data-aos-delay="300">
+                <div class="p-4 bg-green-50 text-green-600 rounded-2xl font-black text-2xl">⚡</div>
+                <div>
+                    <div class="text-3xl font-black text-gray-900 counter" data-target="98">0</div>
+                    <p class="text-xs text-gray-500 font-bold uppercase tracking-wider">% de Disponibilité</p>
+                </div>
+            </div>
 
-        {# --- ACTION FINALE : REDIRECTION --- #}
-        <div class="flex justify-center pb-10">
-            <a href="{{ path('app_statistiques') }}" class="bg-navy text-white px-12 py-5 rounded-full text-xl font-black hover:scale-105 hover-navy shadow-2xl transition-all">
-                VOIR LES DONNÉES ÉCONOMIQUES →
-            </a>
         </div>
+    </section>#}
+
+    <div class="container mx-auto px-6 py-20 space-y-24">
+
+        {# --- SECTION HAUTE AUTORITÉ : MOTS DES DIRIGEANTS --- #}
+        <section class="grid grid-cols-1 lg:grid-cols-2 gap-12">
+            <div class="bg-white p-8 rounded-[2.5rem] border border-gray-200/60 shadow-sm flex flex-col justify-between hover:shadow-md transition-shadow relative overflow-hidden" data-aos="fade-right">
+                <div class="absolute top-0 right-0 w-24 h-24 bg-navy/5 rounded-bl-full pointer-events-none"></div>
+                <div class="space-y-4">
+                    <span class="text-xs font-black uppercase tracking-widest text-yellow-600 bg-yellow-50 px-3 py-1 rounded-md inline-block">Orientation Politique</span>
+                    <h3 class="text-2xl font-black text-navy">Le Mot du Ministre</h3>
+                    <p class="text-gray-600 italic leading-relaxed text-sm">
+                        « La transformation de notre économie requiert des outils de haute précision. ECODATATOGO s'inscrit dans cette vision de modernisation de l'État en mettant l'évaluation quantitative au cœur de nos politiques publiques. »
+                    </p>
+                </div>
+                <div class="mt-6 pt-4 border-t border-gray-100 flex items-center space-x-3">
+                    <div>
+                        <p class="text-xs font-black text-gray-900">Cabinet du Ministre</p>
+                        <p class="text-[10px] text-gray-400">Ministère de l'Économie et des Finances</p>
+                    </div>
+                </div>
+            </div>
+
+            <div class="bg-white p-8 rounded-[2.5rem] border border-gray-200/60 shadow-sm flex flex-col justify-between hover:shadow-md transition-shadow relative overflow-hidden" data-aos="fade-left">
+                <div class="absolute top-0 right-0 w-24 h-24 bg-navy/5 rounded-bl-full pointer-events-none"></div>
+                <div class="space-y-4">
+                    <span class="text-xs font-black uppercase tracking-widest text-blue-600 bg-blue-50 px-3 py-1 rounded-md inline-block">Analyse Stratégique</span>
+                    <h3 class="text-2xl font-black text-navy">Le Mot du Directeur</h3>
+                    <p class="text-gray-600 italic leading-relaxed text-sm">
+                        « Garantir aux cadres de la Direction des Etudes et  Analyses Économiques un accès instantané et sécurisé aux séries temporelles est capital. Cet outil optimise nos capacités de modélisation et de prévision. »
+                    </p>
+                </div>
+                <div class="mt-6 pt-4 border-t border-gray-100 flex items-center space-x-3">
+                    <div class="w-10 h-10 bg-yellow-500 text-white rounded-full flex items-center justify-center font-bold text-xs">DGEAE</div>
+                    <div>
+                        <p class="text-xs font-black text-gray-900">La Direction</p>
+                        <p class="text-[10px] text-gray-400">Direction des Etudes et  Analyses Économiques</p>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        {# --- GLOSSAIRE PEDAGOGIQUE ANIMÉ --- #}
+        <section class="space-y-12">
+            <div class="text-center max-w-xl mx-auto space-y-2">
+                <h3 class="text-3xl font-black text-navy uppercase tracking-tighter">Concepts Fondamentaux</h3>
+                <p class="text-sm text-gray-500 italic">Les piliers de l'analyse macroéconomique à la DGEAE.</p>
+            </div>
+            <div class="grid grid-cols-1 md:grid-cols-4 gap-6">
+                <div class="bg-white p-6 rounded-2xl border border-gray-100 shadow-sm hover-card text-center" data-aos="zoom-in" data-aos-delay="100">
+                    <div class="w-12 h-12 bg-blue-50 text-navy rounded-full flex items-center justify-center mx-auto mb-4 text-xl font-bold">🎯</div>
+                    <h4 class="font-black text-gray-900 mb-2">L'Économie</h4>
+                    <p class="text-xs text-gray-500 leading-relaxed">Administration des ressources rares d'une nation pour satisfaire au mieux les besoins de la collectivité.</p>
+                </div>
+                <div class="bg-white p-6 rounded-2xl border border-gray-100 shadow-sm hover-card text-center" data-aos="zoom-in" data-aos-delay="200">
+                    <div class="w-12 h-12 bg-yellow-50 text-yellow-600 rounded-full flex items-center justify-center mx-auto mb-4 text-xl font-bold">⚡</div>
+                    <h4 class="font-black text-gray-900 mb-2">La Conjoncture</h4>
+                    <p class="text-xs text-gray-500 leading-relaxed">Analyse des variations économiques de court terme pour déceler les tendances et points de retournement.</p>
+                </div>
+                <div class="bg-white p-6 rounded-2xl border border-gray-100 shadow-sm hover-card text-center" data-aos="zoom-in" data-aos-delay="300">
+                    <div class="w-12 h-12 bg-green-50 text-green-600 rounded-full flex items-center justify-center mx-auto mb-4 text-xl font-bold">🔮</div>
+                    <h4 class="font-black text-gray-900 mb-2">La Prévision</h4>
+                    <p class="text-xs text-gray-500 leading-relaxed">Projection chiffrée des agrégats (PIB, inflation) via des modèles mathématiques rigoureux.</p>
+                </div>
+                <div class="bg-white p-6 rounded-2xl border border-gray-100 shadow-sm hover-card text-center" data-aos="zoom-in" data-aos-delay="400">
+                    <div class="w-12 h-12 bg-purple-50 text-purple-600 rounded-full flex items-center justify-center mx-auto mb-4 text-xl font-bold">🗄️</div>
+                    <h4 class="font-black text-gray-900 mb-2">Base de Données</h4>
+                    <p class="text-xs text-gray-500 leading-relaxed">Structure de stockage sécurisée garantissant l'intégrité et l'extraction fluide de l'historique des indicateurs.</p>
+                </div>
+            </div>
+        </section>
+
+        {# --- DIAGRAMME DE VUE EN JAUGE POUR LES TROIS DOMAINES --- 
+        <section class="bg-white p-10 rounded-[3rem] border border-gray-100 shadow-xl" data-aos="fade-up">
+            <div class="text-center max-w-md mx-auto mb-10">
+                <h3 class="text-2xl font-black text-navy tracking-tight">Taux de Renseignement Global</h3>
+                <p class="text-xs text-gray-400">Niveau de complétude des données historiques de l'année en cours.</p>
+            </div>
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-12">
+                <div class="space-y-2">
+                    <div class="flex justify-between items-end text-xs font-bold uppercase tracking-wider text-gray-600">
+                        <span>🚢 Commerce Extérieur</span>
+                        <span class="text-navy font-black text-lg">78%</span>
+                    </div>
+                    <div class="w-full bg-gray-100 h-3 rounded-full overflow-hidden p-0.5 border border-gray-200">
+                        <div class="bg-gradient-to-r from-blue-700 to-navy h-full rounded-full" data-aos="slide-right" data-aos-duration="1500" style="width: 78%"></div>
+                    </div>
+                </div>
+                <div class="space-y-2">
+                    <div class="flex justify-between items-end text-xs font-bold uppercase tracking-wider text-gray-600">
+                        <span>🎓 Éducation</span>
+                        <span class="text-navy font-black text-lg">92%</span>
+                    </div>
+                    <div class="w-full bg-gray-100 h-3 rounded-full overflow-hidden p-0.5 border border-gray-200">
+                        <div class="bg-gradient-to-r from-blue-700 to-navy h-full rounded-full" data-aos="slide-right" data-aos-duration="1500" style="width: 92%"></div>
+                    </div>
+                </div>
+                <div class="space-y-2">
+                    <div class="flex justify-between items-end text-xs font-bold uppercase tracking-wider text-gray-600">
+                        <span>🚜 Agriculture</span>
+                        <span class="text-navy font-black text-lg">65%</span>
+                    </div>
+                    <div class="w-full bg-gray-100 h-3 rounded-full overflow-hidden p-0.5 border border-gray-200">
+                        <div class="bg-gradient-to-r from-blue-700 to-navy h-full rounded-full" data-aos="slide-right" data-aos-duration="1500" style="width: 65%"></div>
+                    </div>
+                </div>
+            </div>
+        </section>#}
+
+        {# --- SECTION DYNAMIQUE DES TENDANCES (ANNONCES) --- 
+        <section class="space-y-8" data-aos="fade-up">
+            <div class="flex flex-col md:flex-row justify-between items-start md:items-end gap-4">
+                <div>
+                    <h3 class="text-3xl font-black text-navy tracking-tighter uppercase">Dernières Publications</h3>
+                    <p class="text-sm text-gray-400 italic">Notes d'analyses et rapports récemment publiés.</p>
+                </div>
+                {% if is_granted('ROLE_ADMIN') %}
+                    <a href="{{ path('app_annonce_new') }}" class="bg-navy text-white px-6 py-2.5 rounded-xl text-xs font-bold shadow-md hover:bg-blue-800 transition-all">
+                        + Configurer l'actualité
+                    </a>
+                {% endif %}
+            </div>
+
+            </div>
+        </section>#}
 
     </div>
 </div>
+
+<script src="{{ asset('js/aos.js') }}"></script>
+<script>
+    document.addEventListener("DOMContentLoaded", function() {
+        // 1. Initialisation de Animate On Scroll
+        AOS.init({
+            once: true,
+            mirror: false
+        });
+
+        // 2. Animation des compteurs numériques
+        const counters = document.querySelectorAll('.counter');
+        counters.forEach(counter => {
+            const updateCount = () => {
+                const target = +counter.getAttribute('data-target');
+                const count = +counter.innerText;
+                const speed = 200; // Plus la valeur est haute, plus l'animation est lente
+                const inc = target / speed;
+
+                if (count < target) {
+                    counter.innerText = Math.ceil(count + inc);
+                    setTimeout(updateCount, 1);
+                } else {
+                    counter.innerText = target;
+                }
+            };
+            updateCount();
+        });
+    });
+</script>
 {% endblock %}
